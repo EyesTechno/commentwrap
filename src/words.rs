@@ -1,0 +1,90 @@
+//! Cuts a text into the parts that cannot have a line break inside.
+
+use crate::shape;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub text: String,
+    /// The spaces between this part and the one before, if both are in the same line.
+    pub space: String,
+}
+
+/// A part is a word, `code with spaces` or a `{@link Some thing}`. A word that would mean something
+/// else at the start of a line, such as `-` or `@param`, goes with the one before it.
+pub fn parts(lines: &[&str]) -> Vec<Part> {
+    let mut found: Vec<Part> = Vec::new();
+    let text = lines.join(" ");
+    let mut rest = text.as_str();
+    while !rest.trim_start().is_empty() {
+        let word_start = rest.len() - rest.trim_start().len();
+        let (space, from_word) = rest.split_at(word_start);
+        let (word, after) = from_word.split_at(part_length(from_word));
+        match found.last_mut() {
+            Some(last) if !shape::can_start_line(from_word) => {
+                last.text.push_str(space);
+                last.text.push_str(word);
+            }
+            _ => found.push(Part { text: word.to_string(), space: space.to_string() }),
+        }
+        rest = after;
+    }
+    found
+}
+
+/// The bytes up to the first space that is not in code or in braces.
+fn part_length(text: &str) -> usize {
+    let mut position = 0;
+    while let Some(character) = text[position..].chars().next() {
+        if character.is_whitespace() {
+            return position;
+        }
+        position += match character {
+            '`' => code_length(&text[position..]),
+            '{' if text[position..].starts_with("{@") => braces_length(&text[position..]),
+            _ => character.len_utf8(),
+        };
+    }
+    position
+}
+
+/// `` `a b` `` or ``` ``a ` b`` ```. If it has no end, only the marks.
+fn code_length(text: &str) -> usize {
+    let marks = text.len() - text.trim_start_matches('`').len();
+    let mark = &text[..marks];
+    let mut position = marks;
+    while let Some(next) = text[position..].find('`') {
+        position += next;
+        let run = text[position..].len() - text[position..].trim_start_matches('`').len();
+        position += run;
+        if run == mark.len() {
+            return position;
+        }
+    }
+    marks
+}
+
+fn braces_length(text: &str) -> usize {
+    text.find('}').map_or(1, |position| position + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(line: &str) -> Vec<String> {
+        parts(&[line]).into_iter().map(|part| part.text).collect()
+    }
+
+    #[test]
+    fn code_and_links_are_one_part() {
+        assert_eq!(texts("a `b c`, d"), ["a", "`b c`,", "d"]);
+        assert_eq!(texts("see {@link A b} now"), ["see", "{@link A b}", "now"]);
+        assert_eq!(texts("a ` b c"), ["a", "`", "b", "c"]);
+    }
+
+    #[test]
+    fn a_word_that_would_start_a_list_or_a_tag_goes_with_the_one_before() {
+        assert_eq!(texts("one - two"), ["one -", "two"]);
+        assert_eq!(texts("since 2. Then @param is"), ["since 2.", "Then @param", "is"]);
+    }
+}

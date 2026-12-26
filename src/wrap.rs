@@ -1,0 +1,106 @@
+//! Puts the line breaks of a paragraph in their place.
+
+use crate::prose::Paragraph;
+use crate::words::{self, Part};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub width: usize,
+    pub tab_width: usize,
+    /// Also join the lines that are too short.
+    pub fill: bool,
+}
+
+/// What comes before the text of a paragraph, in its first line and in the others.
+pub struct Margins {
+    pub first: String,
+    pub others: String,
+}
+
+/// The columns that a line takes.
+pub fn columns(line: &str, tab_width: usize) -> usize {
+    line.chars().fold(0, |column, character| match character {
+        '\t' => (column / tab_width + 1) * tab_width,
+        _ => column + 1,
+    })
+}
+
+pub fn wrap(paragraph: &Paragraph, margins: &Margins, author_width: usize, limits: &Limits) -> Vec<String> {
+    let mut wrapped = Vec::new();
+    let mut start = 0;
+    let texts: Vec<&str> = paragraph.lines.iter().map(|line| line.trim()).collect();
+    let has_line_per_item = is_line_per_item(&texts);
+    for end in 1..=texts.len() {
+        let is_end_of_run = end == texts.len() || has_line_per_item || {
+            let line_start = columns(margin_of(margins, end - 1), limits.tab_width);
+            is_wanted_break(&texts, end, line_start, author_width, limits.fill)
+        };
+        if is_end_of_run {
+            wrapped.extend(wrap_run(&paragraph.lines[start..end], margins, start, limits));
+            start = end;
+        }
+    }
+    wrapped
+}
+
+fn margin_of(margins: &Margins, line: usize) -> &str {
+    if line == 0 {
+        &margins.first
+    } else {
+        &margins.others
+    }
+}
+
+/// The lines of a paragraph can all start with a capital letter by chance, if there are only two.
+const MIN_ITEMS: usize = 3;
+
+/// Lines that all end a sentence, or that all start with a capital letter, are not one paragraph.
+fn is_line_per_item(lines: &[&str]) -> bool {
+    let ends_sentence = |line: &&str| line.ends_with(['.', '!', '?', ':']);
+    let starts_item = |line: &&str| !line.starts_with(|character: char| character.is_lowercase() || character == '(');
+    lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
+}
+
+/// If the first word of line `next` had room in the line before it, the author wanted the break.
+/// With `fill`, that is only so when the two lines also look like two sentences without a full
+/// stop.
+fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, fill: bool) -> bool {
+    let next_word = lines[next].split_whitespace().next().unwrap_or("");
+    let length_together = line_start + lines[next - 1].chars().count() + 1 + next_word.chars().count();
+    let has_room = length_together <= author_width;
+    let is_new_sentence = next_word.starts_with(char::is_uppercase) && lines[next - 1].ends_with(char::is_alphanumeric);
+    has_room && (!fill || is_new_sentence)
+}
+
+/// Wraps lines that are one text. Without `fill`, only if it helps with a line that is too long.
+fn wrap_run(lines: &[&str], margins: &Margins, first_line: usize, limits: &Limits) -> Vec<String> {
+    let as_they_are: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .map(|(position, line)| format!("{}{}", margin_of(margins, first_line + position), line.trim_start()))
+        .collect();
+    let texts: Vec<&str> = lines.iter().map(|line| line.trim()).collect();
+    let filled = fill(&words::parts(&texts), margins, first_line, limits);
+    let count_long =
+        |lines: &[String]| lines.iter().filter(|line| columns(line, limits.tab_width) > limits.width).count();
+    if limits.fill || count_long(&filled) < count_long(&as_they_are) {
+        filled
+    } else {
+        as_they_are
+    }
+}
+
+fn fill(parts: &[Part], margins: &Margins, first_line: usize, limits: &Limits) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for part in parts {
+        let longer = lines.last().map(|line| format!("{line}{}{}", part.space, part.text));
+        match longer.filter(|line| columns(line, limits.tab_width) <= limits.width) {
+            Some(line) => {
+                lines.pop();
+                lines.push(line);
+            }
+            None => lines.push(format!("{}{}", margin_of(margins, first_line + lines.len()), part.text)),
+        }
+    }
+    lines
+}

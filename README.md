@@ -1,0 +1,81 @@
+# commentwrap
+
+Wraps the code comments that are too long, in eleven languages, **without touching the code**.
+
+```diff
+-/** Reads the settings of the user and joins them with the default ones, so that the caller always gets a complete object. */
++/**
++ * Reads the settings of the user and joins them with the default ones, so that
++ * the caller always gets a complete object.
++ */
+ export function settings(path: string) {
+   // eslint-disable-next-line security/detect-non-literal-fs-filename -- the path comes from the command line
+   const text = readFileSync(path, "utf8");
+-  // - a missing key takes the default value, and a key that does not exist any more is kept, because an older version may need it
++  // - a missing key takes the default value, and a key that does not exist any
++  //   more is kept, because an older version may need it
+   // - `null` is a value
+```
+
+Prettier, Black, Ruff, gofmt and stable rustfmt leave long comments as they are. `commentwrap` does that part, from the terminal, an editor or CI.
+
+## Install
+
+With [Rust](https://rustup.rs) 1.82 or later:
+
+```bash
+cargo install --git https://github.com/EyesTechno/commentwrap
+```
+
+It is one program with no dependencies. It does not use the network.
+
+## Use
+
+```bash
+commentwrap src/                    # rewrite the files of a folder
+commentwrap --check src/            # change nothing, and fail if a file would change: for CI
+commentwrap -w 100 main.go          # another width; the default is 80
+commentwrap --fill notes.py         # also join the lines that are too short
+commentwrap --lang rust < main.rs   # from a pipe or an editor
+```
+
+A tab counts as 4 columns; `--tab-width 8` changes that. In a folder it skips hidden files, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build` and generated files.
+
+Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML and YAML.
+
+## What it leaves alone
+
+- The code, and any `#` or `//` inside a string, a template, a here-document or the text under `run: |` in YAML.
+- Comments for other programs: `eslint-disable`, `@ts-expect-error`, `noqa`, `//go:generate`, `shellcheck`, licences...
+- Code blocks, `@example`, tables, titles, drawings and code that somebody commented out.
+- Line breaks that you wanted. If the next word had room in the line and you did not put it there, the break stays.
+- `` `code with spaces` `` and `{@link Some thing}`, which are never cut in two.
+
+After it wraps a comment it reads the result again. If the words or the paragraphs are not the same, or a second run would change it again, that comment stays as it was. If a string in the file never ends, the whole file stays as it was.
+
+## How well it works
+
+Measured with twelve projects that were not looked at while writing it: acme.sh, Caddy, curl, Dokku, ESLint, the Grafana charts, LevelDB, Retrofit, Scrapy, tmux, Tokio and Vite. It changed 1,764 files.
+
+| | |
+| --- | --- |
+| Files where the code changed, according to other parsers | 0 of 1,749 |
+| Files where the words of the comments changed | 0 of 1,749 |
+| Documentation comments that Markdown shows in another way | 0 of 2,590 |
+| Files that a second run changes | 0 |
+| Long lines of text that now fit | 11,333 of 12,604 (90 %) |
+| Changes with two sentences joined by mistake, in a sample read by hand | 3 of 143 |
+
+The other 15 files are templates that the YAML parser cannot read. The three mistakes were lines without a full stop, such as `...remove the record set` and, below, `Maybe can be removed...`: the first was too long, and the second now follows it in the same line.
+
+## What it does not do yet
+
+- Comments after code in the same line.
+- Python docstrings.
+- `/* ... */` of several lines without a `*` in each one.
+- Texts in Chinese, Japanese or Korean, which stay as they are.
+- `.gitignore` and `.editorconfig` are not read.
+
+## Licence
+
+[MIT](LICENSE)

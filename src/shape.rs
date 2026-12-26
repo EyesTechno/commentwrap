@@ -1,0 +1,135 @@
+//! What a line is, from how it starts: an item of a list, a tag, a title, a drawing...
+
+use crate::{code, directive};
+
+/// The languages of comments: Markdown, HTML and the tags of JSDoc, Javadoc and Doxygen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Start {
+    /// `- text` or `1. text`, with the length of its mark.
+    Item(usize),
+    /// `@param name text`
+    Tag,
+    /// `TODO: text`
+    Label,
+    /// `<p>text`
+    Html,
+    Text,
+    /// It has to stay as it is.
+    Fixed,
+}
+
+const LABELS: &[&str] = &["TODO", "FIXME", "NOTE", "XXX", "HACK", "BUG", "WARNING", "SAFETY", "IMPORTANT"];
+const BULLETS: &[&str] = &["- ", "* ", "+ ", "• ", "– "];
+const HTML_STARTS: &[&str] = &["<p>", "<li>"];
+/// `| a table`, `# a title`, `> a quote`, `<p>`, `[link]: address`...
+const FIXED_STARTS: &[&str] = &["|", "#", ">", "<", "=", "~~~", "```", ":", "\\", "%", "$ ", "+-", "--", "&"];
+const DRAWING_MARKS: &[&str] = &["   ", "\t", "-->", "<--", "---", "===", "***", "___", "...."];
+const FIRST_BOX_CHARACTER: char = '\u{2190}';
+const LAST_BOX_CHARACTER: char = '\u{25FF}';
+/// The first letter of the scripts that have no spaces between words, or wide letters.
+const FIRST_WIDE_CHARACTER: char = '\u{2E80}';
+const LAST_WIDE_CHARACTER: char = '\u{FFEF}';
+const MAX_NUMBER_LENGTH: usize = 3;
+
+/// `text` has no spaces at the start.
+pub fn start(text: &str) -> Start {
+    if let Some(length) = item_mark_length(text) {
+        return if is_fixed(&text[length..]) { Start::Fixed } else { Start::Item(length) };
+    }
+    if let Some(inside) = HTML_STARTS.iter().find_map(|tag| text.strip_prefix(tag)) {
+        return if inside.is_empty() || is_fixed(inside.trim_start()) { Start::Fixed } else { Start::Html };
+    }
+    if is_fixed(text) {
+        return Start::Fixed;
+    }
+    if text.starts_with('@') {
+        return Start::Tag;
+    }
+    if is_label(text) {
+        return Start::Label;
+    }
+    Start::Text
+}
+
+/// `false` if a line that starts here would be read as something else.
+pub fn can_start_line(text: &str) -> bool {
+    let word = text.split_whitespace().next().unwrap_or("");
+    let is_bullet = BULLETS.iter().any(|bullet| bullet.trim_end() == word) || matches!(word, "*/" | "—");
+    let is_plain = !is_bullet
+        && !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end()))
+        && number_length(word) != Some(word.len())
+        && !word.starts_with(['@', '*'])
+        && !is_label(word);
+    is_plain && !directive::is_directive(text) && !is_link_address(text)
+}
+
+fn is_fixed(text: &str) -> bool {
+    FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
+        || DRAWING_MARKS.iter().any(|mark| text.contains(mark))
+        || text.chars().any(is_drawing_or_wide)
+        || !text.contains(char::is_alphabetic)
+        || is_link_address(text)
+        || text.ends_with(['\\', '|'])
+        || directive::is_directive(text)
+        || code::is_code(text)
+}
+
+fn is_drawing_or_wide(character: char) -> bool {
+    let is_arrow_in_text = matches!(character, '→' | '←' | '↔' | '≤' | '≥' | '≠' | '≈' | '∞' | '−');
+    let is_drawing = (FIRST_BOX_CHARACTER..=LAST_BOX_CHARACTER).contains(&character);
+    is_drawing && !is_arrow_in_text || (FIRST_WIDE_CHARACTER..=LAST_WIDE_CHARACTER).contains(&character)
+}
+
+/// `[name]: https://...`
+fn is_link_address(text: &str) -> bool {
+    text.starts_with('[') && text.contains("]:")
+}
+
+fn item_mark_length(text: &str) -> Option<usize> {
+    let bullet = BULLETS.iter().find(|bullet| text.starts_with(**bullet)).map(|bullet| bullet.len());
+    let mark = bullet.or_else(|| number_length(text).filter(|&length| text[length..].starts_with(' ')))?;
+    let spaces = text[mark..].len() - text[mark..].trim_start().len();
+    Some(mark + spaces)
+}
+
+/// The length of `1.`, `12)`, `a)` or `(1)` at the start.
+fn number_length(text: &str) -> Option<usize> {
+    let inside = text.strip_prefix('(').unwrap_or(text);
+    let opening = text.len() - inside.len();
+    let digits = inside.bytes().take_while(u8::is_ascii_digit).count();
+    let is_letter = inside.starts_with(|character: char| character.is_ascii_alphabetic());
+    let (name, closings): (usize, &[u8]) = if digits > 0 { (digits, b".):") } else { (usize::from(is_letter), b")") };
+    let is_number = (1..=MAX_NUMBER_LENGTH).contains(&name);
+    let is_closed = inside.as_bytes().get(name).is_some_and(|byte| closings.contains(byte));
+    (is_number && is_closed).then_some(opening + name + 1)
+}
+
+/// `TODO`, `TODO:`, `TODO(name):`
+fn is_label(text: &str) -> bool {
+    let word = text.split([' ', ':', '(']).next().unwrap_or("");
+    LABELS.contains(&word) && (text.len() == word.len() || !text[word.len()..].starts_with(' ') || word == "TODO")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lists_tags_and_labels_are_seen() {
+        assert_eq!(start("- one"), Start::Item(2));
+        assert_eq!(start("10. one"), Start::Item(4));
+        assert_eq!(start("(a) one"), Start::Item(4));
+        assert_eq!(start("@param a the first"), Start::Tag);
+        assert_eq!(start("TODO(ana): fix it"), Start::Label);
+        assert_eq!(start("A line of text."), Start::Text);
+    }
+
+    #[test]
+    fn what_is_not_text_stays() {
+        let lines =
+            ["| a | b |", "# Title", "a --> b", "┌ box", "=====", "[a]: https://b.c", "名前を変える", "return a;"];
+        for line in lines {
+            assert_eq!(start(line), Start::Fixed, "{line}");
+        }
+    }
+}
