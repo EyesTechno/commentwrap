@@ -94,7 +94,9 @@ fn closing_in_line<'a>(block: &Block<'a>) -> &'a str {
 /// Puts the marks of `/** text */` in their own lines, if it does not fit in one.
 fn split_one_line(block: &Block, limits: &Limits) -> Option<(Vec<String>, usize)> {
     let line = format!("{}{} */", block.first_prefix, block.lines[0]);
-    if wrap::columns(&line, limits.tab_width) <= limits.width {
+    // In `/** text **/` the first star of the end would stay in the text.
+    let has_other_end = block.lines[0].ends_with('*');
+    if has_other_end || wrap::columns(&line, limits.tab_width) <= limits.width {
         return None;
     }
     let inside = Block {
@@ -105,7 +107,8 @@ fn split_one_line(block: &Block, limits: &Limits) -> Option<(Vec<String>, usize)
         ..*block
     };
     let (wrapped, paragraphs) = rewrite_lines(&inside, limits);
-    if wrapped.len() == 1 {
+    let is_still_long = wrapped.len() == 1 && wrap::columns(&wrapped[0], limits.tab_width) > limits.width;
+    if paragraphs == 0 || is_still_long {
         return None;
     }
     let opening = block.first_prefix.clone();

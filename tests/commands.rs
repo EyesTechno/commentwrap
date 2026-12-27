@@ -111,6 +111,16 @@ fn text_inside_a_string_does_not_change() {
 }
 
 #[test]
+fn the_marks_of_a_block_go_to_their_own_lines_if_that_is_enough() {
+    assert_eq!(
+        wrapped("java", "  /** Gives the value that we want now. */\n"),
+        "  /**\n   * Gives the value that we want now.\n   */\n"
+    );
+    assert_unchanged("java", "  /** https://example.com/an/address/that/is/long */\n");
+    assert_unchanged("java", "  /** Gives the value that we want now. **/\n");
+}
+
+#[test]
 fn code_with_spaces_is_one_word_and_no_line_starts_like_a_list() {
     assert_eq!(
         wrapped("rust", "/// This text of mine has `a code with spaces`.\n"),
