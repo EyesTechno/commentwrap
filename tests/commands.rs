@@ -197,6 +197,19 @@ fn a_block_comment_that_is_not_text_does_not_change() {
 }
 
 #[test]
+fn what_an_example_in_go_has_to_print_does_not_change() {
+    let printed = "// The name of the first page that it finds is here.\n// Two pages.\n";
+    assert_unchanged("go", &format!("func ExampleFind() {{\n// Output:\n{printed}}}\n"));
+    assert_unchanged("go", &format!("func ExampleFind() {{\n// unordered output: One page.\n{printed}}}\n"));
+}
+
+#[test]
+fn code_in_c_before_the_import_of_go_does_not_change() {
+    let comment_in_c = "// // Gives the first value that the caller wants.\n// int first(void);\n";
+    assert_unchanged("go", &format!("package a\n\n{comment_in_c}import \"C\"\n"));
+}
+
+#[test]
 fn two_sentences_without_a_full_stop_are_not_joined() {
     assert_eq!(
         wrapped("go", "// Find the zone and remove the record set\n// Maybe it can be removed\n"),

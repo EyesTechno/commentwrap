@@ -35,6 +35,7 @@ pub struct Paragraph<'a> {
 }
 
 const BLOCK_CODE_TAGS: &[&str] = &["@example", "@code", "\\code", "@verbatim", "@startuml", "@dot", "@snippet"];
+const OUTPUT_TITLES: &[&str] = &["output:", "unordered output:"];
 const TAG_INDENT: usize = 2;
 /// Markdown reads a line with these spaces as code.
 const CODE_INDENT: usize = 4;
@@ -142,6 +143,9 @@ impl<'a> Reader<'a> {
         if self.markup == Markup::Tags && BLOCK_CODE_TAGS.iter().any(|tag| text.starts_with(tag)) {
             return Some(find_end(&|line| line.starts_with('@')).unwrap_or(self.lines.len()));
         }
+        if !self.is_docstring() && starts_program_output(text) {
+            return Some(self.lines.len());
+        }
         None
     }
 
@@ -230,6 +234,11 @@ impl<'a> Reader<'a> {
             _ => 0,
         }
     }
+}
+
+/// `go test` compares what an example prints with the lines after this one.
+fn starts_program_output(text: &str) -> bool {
+    OUTPUT_TITLES.iter().any(|title| text.get(..title.len()).is_some_and(|start| start.eq_ignore_ascii_case(title)))
 }
 
 /// Two spaces at the end of a line are a line break in Markdown, and a word cut with a hyphen
