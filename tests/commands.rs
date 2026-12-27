@@ -77,6 +77,10 @@ fn comments_for_other_programs_do_not_change() {
     assert_unchanged("go", "//go:generate stringer -type=Pill -output=pill_string.go\n");
     assert_unchanged("shell", "#!/usr/bin/env -S bash -euo pipefail -o errtrace\n");
     assert_unchanged("c", "/* Copyright 2026 The authors of this long program */\n");
+    // These are for the line below, or compared with what a compiler says.
+    assert_unchanged("js", "// $FlowFixMe[incompatible-type] this is not the type of the value\n");
+    assert_unchanged("cpp", "// CHECK-NEXT: this is what the compiler has to say here\n");
+    assert_unchanged("python", "# pyre-fixme[7]: this is not the type of the value\n");
 }
 
 #[test]
