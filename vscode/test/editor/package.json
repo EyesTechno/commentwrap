@@ -1,0 +1,17 @@
+{
+  "name": "commentwrap-editor-tests",
+  "description": "An empty extension, which VS Code needs to run the tests in the same window as the real one",
+  "publisher": "EyesTechno",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "scripts": {
+    "test": "node desktop.js && node web.js"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/test-web": "^0.0.81"
+  }
+}

@@ -6,3 +6,5 @@ playwright-report/
 *.wasm
 vscode/build/
 *.vsix
+.vscode-test/
+.vscode-test-web/
