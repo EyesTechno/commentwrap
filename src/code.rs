@@ -100,6 +100,9 @@ fn is_quoted_code(word: &str) -> bool {
     word.contains('`')
         || word.contains("://")
         || word.starts_with("{@")
+        // `<see cref="Name"/>` and `<paramref name="a"/>`
+        || matches!(word, "<see" | "<paramref" | "<typeparamref")
+        || word.ends_with("\"/>")
         || word.trim_end_matches(SENTENCE_ENDS).ends_with('}')
 }
 
