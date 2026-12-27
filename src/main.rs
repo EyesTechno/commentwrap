@@ -3,28 +3,12 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-mod block;
-mod code;
-mod directive;
-mod docstring;
-mod editorconfig;
-mod files;
-mod gitignore;
-mod glob;
-mod language;
-mod options;
-mod prose;
-mod rewrite;
-mod scan;
-mod sentence;
-mod shape;
-mod words;
-mod wrap;
-
-use editorconfig::{EditorConfig, MaxLength, Settings};
-use language::Language;
-use options::{Action, Options, HELP};
-use wrap::Limits;
+use commentwrap::editorconfig::{EditorConfig, MaxLength, Settings};
+use commentwrap::files;
+use commentwrap::language::Language;
+use commentwrap::options::{self, Action, Options, HELP};
+use commentwrap::rewrite::rewrite;
+use commentwrap::wrap::Limits;
 
 const VERSION: &str = concat!("commentwrap ", env!("CARGO_PKG_VERSION"), "\n");
 const WOULD_CHANGE: u8 = 1;
@@ -62,7 +46,7 @@ fn wrap_input(options: &Options) -> Result<ExitCode, String> {
     let mut source = String::new();
     io::stdin().read_to_string(&mut source).map_err(|error| error.to_string())?;
     let new = match limits(options, &Settings::default()) {
-        Some(limits) => wrap_source(&source, language, &limits)?,
+        Some(limits) => rewrite(&source, language, &limits)?,
         None => source.clone(),
     };
     if options.check {
@@ -129,7 +113,7 @@ fn wrap_file(file: &Path, is_from_folder: bool, options: &Options, limits: &Limi
     if is_from_folder && files::is_generated(&source) {
         return Ok(false);
     }
-    let new = wrap_source(&source, language, limits)?;
+    let new = rewrite(&source, language, limits)?;
     if new == source {
         return Ok(false);
     }
@@ -137,13 +121,6 @@ fn wrap_file(file: &Path, is_from_folder: bool, options: &Options, limits: &Limi
         fs::write(file, new).map_err(|error| error.to_string())?;
     }
     Ok(true)
-}
-
-fn wrap_source(source: &str, language: &Language, limits: &Limits) -> Result<String, String> {
-    rewrite::rewrite(source, language, limits).map_err(|unfinished| {
-        let line = source[..unfinished.start].lines().count().max(1);
-        format!("not changed, because what starts in line {line} has no end")
-    })
 }
 
 /// Writes the result. `commentwrap ... | head -1` closes the pipe early, and that is not a failure.

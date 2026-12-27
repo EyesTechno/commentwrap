@@ -19,6 +19,8 @@ Wraps the code comments that are too long, in eleven languages, **without touchi
 
 Prettier, Black, Ruff, gofmt and stable rustfmt leave long comments as they are. `commentwrap` does that part, from the terminal, an editor or CI.
 
+**[Try it in your browser](https://eyestechno.github.io/commentwrap/)**: paste your code and copy it back. It does not leave your computer.
+
 ## Install
 
 [Download the program](https://github.com/EyesTechno/commentwrap/releases/latest) for Linux, macOS or Windows and put it in a folder of your `PATH`. On Linux and macOS, this gets the right one:

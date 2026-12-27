@@ -7,11 +7,27 @@ use crate::language::Language;
 use crate::prose::{self, Piece};
 use crate::scan::{self, Unfinished};
 use crate::wrap::{self, Limits, Margins};
+use std::iter::once;
+use std::ops::Range;
 
-pub fn rewrite(source: &str, language: &Language, limits: &Limits) -> Result<String, Unfinished> {
-    let mut rewritten = String::with_capacity(source.len());
-    let mut copied = 0;
-    let comments = scan::comments(source, language)?;
+/// A part of the file to replace. The words of the comments stay, and only what is between them
+/// changes, so that an editor can keep its cursor in the same word.
+#[derive(Debug, PartialEq)]
+pub struct Change {
+    pub start: usize,
+    pub end: usize,
+    pub text: String,
+}
+
+/// The new text of the file, or why it cannot be read.
+pub fn rewrite(source: &str, language: &Language, limits: &Limits) -> Result<String, String> {
+    Ok(apply(source, &changes(source, language, limits)?))
+}
+
+/// What to change in the file, in order, or why it cannot be read.
+pub fn changes(source: &str, language: &Language, limits: &Limits) -> Result<Vec<Change>, String> {
+    let mut changes = Vec::new();
+    let comments = scan::comments(source, language).map_err(|unfinished| explain(source, &unfinished))?;
     for block in block::blocks(source, &comments, language) {
         let old = &source[block.start..block.end];
         // Most comments fit, and this is much faster than reading their text.
@@ -22,14 +38,28 @@ pub fn rewrite(source: &str, language: &Language, limits: &Limits) -> Result<Str
         let line_end = line_end_after(&source[block.start..]);
         let new = rewrite_block(&block, old, limits, line_end);
         let has_changed = !new.text.lines().eq(old.lines());
-        if has_changed && is_safe(&block, &new, language, limits, line_end) {
-            rewritten.push_str(&source[copied..block.start]);
-            rewritten.push_str(&new.text);
-            copied = block.end;
+        if has_changed {
+            changes.extend(safe_changes(source, &block, &new, language, limits, line_end).unwrap_or_default());
         }
     }
-    rewritten.push_str(&source[copied..]);
-    Ok(rewritten)
+    Ok(changes)
+}
+
+pub fn apply(source: &str, changes: &[Change]) -> String {
+    let mut changed = String::with_capacity(source.len());
+    let mut copied = 0;
+    for change in changes {
+        changed.push_str(&source[copied..change.start]);
+        changed.push_str(&change.text);
+        copied = change.end;
+    }
+    changed.push_str(&source[copied..]);
+    changed
+}
+
+fn explain(source: &str, unfinished: &Unfinished) -> String {
+    let line = source[..unfinished.start].lines().count().max(1);
+    format!("not changed, because what starts in line {line} has no end")
 }
 
 /// The end of the first line. A file can have lines that end in the two ways.
@@ -125,16 +155,71 @@ fn author_width(lengths: &[usize], width: usize) -> usize {
     usual.into_iter().max().unwrap_or(width)
 }
 
-/// The new comment has the same words and the same paragraphs, and it would not change again.
-fn is_safe(old: &Block, new: &Rewritten, language: &Language, limits: &Limits, line_end: &str) -> bool {
-    let Ok(comments) = scan::comments(&new.text, language) else { return false };
+/// `None` if the new comment does not have the same words and the same paragraphs, or if it would
+/// change again.
+fn safe_changes(
+    source: &str,
+    old: &Block,
+    new: &Rewritten,
+    language: &Language,
+    limits: &Limits,
+    line_end: &str,
+) -> Option<Vec<Change>> {
+    let comments = scan::comments(&new.text, language).ok()?;
     let blocks = block::blocks(&new.text, &comments, language);
-    let [block] = blocks.as_slice() else { return false };
-    words(old).eq(words(block)) && rewrite_block(block, &new.text, limits, line_end) == *new
+    let [block] = blocks.as_slice() else { return None };
+    let is_safe = words(old).eq(words(block)) && rewrite_block(block, &new.text, limits, line_end) == *new;
+    is_safe.then(|| changes_between_words(source, old, &new.text, block))
+}
+
+/// The two comments have the same words.
+fn changes_between_words(source: &str, old: &Block, new_text: &str, new: &Block) -> Vec<Change> {
+    let mut changes = Vec::new();
+    let old_words = words(old).map(|word| place_in(source, word)).chain(once(old.end..old.end));
+    let new_words = words(new).map(|word| place_in(new_text, word)).chain(once(new.end..new.end));
+    let (mut old_end, mut new_end) = (old.start, new.start);
+    for (old_word, new_word) in old_words.zip(new_words) {
+        let text = &new_text[new_end..new_word.start];
+        if text != &source[old_end..old_word.start] {
+            changes.push(Change { start: old_end, end: old_word.start, text: text.to_string() });
+        }
+        (old_end, new_end) = (old_word.end, new_word.end);
+    }
+    changes
+}
+
+/// Where `part`, which was cut from `text`, is in it.
+fn place_in(text: &str, part: &str) -> Range<usize> {
+    let start = part.as_ptr() as usize - text.as_ptr() as usize;
+    start..start + part.len()
 }
 
 fn words<'a>(block: &'a Block) -> impl Iterator<Item = &'a str> {
     let words = block.lines.iter().flat_map(|line| line.split_whitespace());
     // The end of a comment is `*/` after a word, and `/` in its own line, after the ` *`.
     words.filter(|word| !matches!(*word, "*/" | "/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIMITS: Limits = Limits { width: 20, tab_width: 4, fill: false };
+
+    #[test]
+    fn only_what_is_between_the_words_changes() {
+        let source = "a();\n// The first and the last.\nb();\n";
+        let changes = changes(source, Language::named("go").unwrap(), &LIMITS).unwrap();
+        let start = source.find(" last").unwrap();
+        assert_eq!(changes, [Change { start, end: start + 1, text: "\n// ".to_string() }]);
+        assert_eq!(apply(source, &changes), "a();\n// The first and the\n// last.\nb();\n");
+    }
+
+    #[test]
+    fn the_marks_of_a_comment_can_go_to_their_own_lines() {
+        let source = "/** The first and the last. */";
+        let changes = changes(source, Language::named("js").unwrap(), &LIMITS).unwrap();
+        let texts: Vec<&str> = changes.iter().map(|change| change.text.as_str()).collect();
+        assert_eq!(texts, ["/**\n * ", "\n * ", "\n */"]);
+    }
 }
