@@ -81,7 +81,6 @@ The other 15 files are templates that the YAML parser cannot read. The three mis
 ## What it does not do yet
 
 - Comments after code in the same line.
-- `/* ... */` of several lines without a `*` in each one.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
 - `.gitignore` and `.editorconfig` are not read.
 

@@ -1,5 +1,6 @@
 //! Reads the text of a comment: which lines are a paragraph, and which have to stay as they are.
 
+use crate::block::{indent_of, Block};
 use crate::docstring::FieldIndent;
 use crate::shape::{self, Start};
 use crate::{code, docstring};
@@ -48,24 +49,26 @@ pub struct Reader<'a> {
     pub has_entries: bool,
     pub field_indent: FieldIndent,
     markup: Markup,
+    opens_with_text: bool,
     has_item_before: bool,
 }
 
-pub fn pieces<'a>(lines: &'a [&'a str], margin: &'a str, markup: Markup) -> Vec<Piece<'a>> {
+pub fn pieces<'a>(block: &'a Block) -> Vec<Piece<'a>> {
     let mut reader = Reader {
-        lines,
+        lines: &block.lines,
         at: 0,
         pieces: Vec::new(),
-        margin,
+        margin: &block.margin,
         has_entries: false,
         field_indent: FieldIndent::Spaces(0),
-        markup,
+        markup: block.markup,
+        opens_with_text: block.opens_with_text,
         has_item_before: false,
     };
     if reader.is_docstring() {
-        return docstring::pieces(reader, margin);
+        return docstring::pieces(reader, &block.margin);
     }
-    while reader.at < lines.len() {
+    while reader.at < block.lines.len() {
         reader.read_piece();
     }
     reader.pieces
@@ -104,9 +107,9 @@ impl<'a> Reader<'a> {
         matches!(self.markup, Markup::Docstring { .. })
     }
 
-    /// The first line of a docstring comes after its quotes, and counts as one with the margin.
+    /// A first line that comes after the opening mark counts as one with the margin.
     pub fn indent_at(&self, line: usize) -> &'a str {
-        if line == 0 && self.is_docstring() {
+        if line == 0 && self.opens_with_text {
             self.margin
         } else {
             indent_of(self.lines[line])
@@ -238,8 +241,4 @@ fn has_wanted_end(line: &str) -> bool {
 fn is_underline(text: &str) -> bool {
     let mark = text.bytes().next().filter(|byte| b"-=~^".contains(byte));
     text.len() >= 2 && text.bytes().all(|byte| Some(byte) == mark)
-}
-
-fn indent_of(line: &str) -> &str {
-    &line[..line.len() - line.trim_start().len()]
 }

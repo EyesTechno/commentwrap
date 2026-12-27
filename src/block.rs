@@ -1,5 +1,6 @@
 //! Groups the comments of a file into blocks: the lines that are read as one text.
 
+use crate::directive;
 use crate::language::Language;
 use crate::prose::Markup;
 use crate::scan::{Comment, Kind};
@@ -21,8 +22,10 @@ pub struct Block<'a> {
     /// What ends the comment after its text, such as `"""`, with the spaces and lines before it.
     pub closing: &'a str,
     /// The indentation of the text, after the prefix.
-    pub margin: &'a str,
+    pub margin: String,
     pub markup: Markup,
+    /// The first line comes after the mark that opens the comment, and not after the margin.
+    pub opens_with_text: bool,
 }
 
 /// Most comments have one space between their mark and the text.
@@ -34,7 +37,9 @@ pub fn blocks<'a>(source: &'a str, comments: &[Comment], language: &Language) ->
         let Some(line_start) = start_of_whole_line(source, comment) else { continue };
         let next = match comment.kind {
             Kind::Line => line_block(source, comment, line_start, language),
-            Kind::Block => starred_block(source, comment, line_start),
+            Kind::Block => {
+                starred_block(source, comment, line_start).or_else(|| plain_block(source, comment, line_start))
+            }
             Kind::Docstring => docstring_block(source, comment, line_start),
         };
         let Some(next) = next else { continue };
@@ -74,16 +79,16 @@ fn line_block<'a>(source: &'a str, comment: &Comment, line_start: usize, languag
         lines: vec![&text[marker.len()..]],
         is_one_line: false,
         closing: "",
-        margin: COMMENT_MARGIN,
+        margin: COMMENT_MARGIN.to_string(),
         markup: if marker.len() == "///".len() { Markup::Tags } else { Markup::Plain },
+        opens_with_text: false,
     })
 }
 
-/// `/* ... */` with a `*` at the start of each line, or in one line. The other shapes are left
-/// alone.
+/// `/* ... */` with a `*` at the start of each line, or in one line.
 fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Option<Block<'a>> {
     let text = &source[comment.start..comment.end];
-    let opening = if text.starts_with("/**") && text.len() > "/**/".len() { "/**" } else { "/*" };
+    let opening = opening_mark(text);
     let indent = &source[line_start..comment.start];
     let mut block = Block {
         start: line_start,
@@ -93,8 +98,9 @@ fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> O
         lines: Vec::new(),
         is_one_line: false,
         closing: "",
-        margin: COMMENT_MARGIN,
+        margin: COMMENT_MARGIN.to_string(),
         markup: Markup::Tags,
+        opens_with_text: false,
     };
     let mut lines = text[opening.len()..].lines();
     let first = lines.next()?;
@@ -109,6 +115,63 @@ fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> O
         block.lines.push(line.strip_prefix(block.prefix.as_str())?);
     }
     Some(block)
+}
+
+fn opening_mark(comment: &str) -> &'static str {
+    if comment.starts_with("/**") && comment.len() > "/**/".len() {
+        "/**"
+    } else {
+        "/*"
+    }
+}
+
+/// A line that starts with one of these is code that somebody commented out, or another kind of
+/// comment.
+const NOT_PLAIN_STARTS: &[&str] = &["*", "//", "/*", "#"];
+
+/// `/* ... */` of several lines with only text in them. The lines keep their indentation.
+fn plain_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Option<Block<'a>> {
+    let text = &source[comment.start..comment.end];
+    let opening = opening_mark(text);
+    let content = text[opening.len()..text.len() - "*/".len()].trim_end();
+    let first_line = content.lines().next()?;
+    let spaces = indent_of(first_line);
+    let first_text = &first_line[spaces.len()..];
+    let is_unknown = |line: &str| NOT_PLAIN_STARTS.iter().any(|start| line.trim_start().starts_with(start));
+    // `/*text` is usually code.
+    let has_no_space = !first_text.is_empty() && spaces.is_empty();
+    if has_no_space || directive::is_directive(first_text) || content.lines().any(is_unknown) || is_cgo(source, comment)
+    {
+        return None;
+    }
+    let first_prefix = format!("{}{opening}{spaces}", &source[line_start..comment.start]);
+    let other_lines = || content.lines().skip(1).filter(|line| !line.trim().is_empty());
+    let shortest_indent = other_lines().map(indent_of).min_by_key(|indent| indent.len());
+    let margin = shortest_indent.map_or(" ".repeat(first_prefix.len()), String::from);
+    if !other_lines().all(|line| line.starts_with(&margin)) {
+        return None;
+    }
+    Some(Block {
+        start: line_start,
+        end: comment.end,
+        first_prefix,
+        prefix: String::new(),
+        lines: content[spaces.len()..].lines().collect(),
+        is_one_line: false,
+        closing: &text[opening.len() + content.len()..],
+        margin,
+        markup: Markup::Tags,
+        opens_with_text: true,
+    })
+}
+
+pub fn indent_of(line: &str) -> &str {
+    &line[..line.len() - line.trim_start().len()]
+}
+
+/// In Go, the comment before `import "C"` is code in C.
+fn is_cgo(source: &str, comment: &Comment) -> bool {
+    source[comment.end..].trim_start().starts_with("import \"C\"")
 }
 
 /// The lines keep their indentation, because the blank ones have none.
@@ -133,7 +196,8 @@ fn docstring_block<'a>(source: &'a str, comment: &Comment, line_start: usize) ->
         lines: content.lines().collect(),
         is_one_line: false,
         closing: &text[opening.len() + content.len()..],
-        margin: indent,
+        margin: indent.to_string(),
         markup: Markup::Docstring { is_raw },
+        opens_with_text: true,
     })
 }
