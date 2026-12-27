@@ -34,8 +34,21 @@ pub struct Paragraph<'a> {
     pub indent: String,
 }
 
-const BLOCK_CODE_TAGS: &[&str] = &["@example", "@code", "\\code", "@verbatim", "@startuml", "@dot", "@snippet"];
+/// Tags with code after them, up to the next tag.
+const CODE_TAGS: &[&str] = &["@example", "@snippet"];
+/// Tags with code, a drawing or a formula after them, and the tag that ends it. They start with `@` or `\`.
+const CLOSED_CODE_TAGS: &[(&str, &str)] = &[
+    ("code", "endcode"),
+    ("verbatim", "endverbatim"),
+    ("startuml", "enduml"),
+    ("dot", "enddot"),
+    ("msc", "endmsc"),
+    ("f[", "f]"),
+    ("f{", "f}"),
+];
 const OUTPUT_TITLES: &[&str] = &["output:", "unordered output:"];
+/// Between the columns of a table that has no bars at its sides.
+const COLUMN_MARK: &str = " | ";
 const TAG_INDENT: usize = 2;
 /// Markdown reads a line with these spaces as code.
 const CODE_INDENT: usize = 4;
@@ -140,8 +153,17 @@ impl<'a> Reader<'a> {
         if text.contains("<pre") && !text.contains("</pre>") {
             return Some(find_end(&|line| line.contains("</pre>")).map_or(self.lines.len(), |end| end + 1));
         }
-        if self.markup == Markup::Tags && BLOCK_CODE_TAGS.iter().any(|tag| text.starts_with(tag)) {
-            return Some(find_end(&|line| line.starts_with('@')).unwrap_or(self.lines.len()));
+        if self.markup == Markup::Tags {
+            let next_tag = || find_end(&|line| line.starts_with('@')).unwrap_or(self.lines.len());
+            if let Some(closing) = closing_tag(text) {
+                if has_tag(text, closing) {
+                    return Some(self.at + 1);
+                }
+                return Some(find_end(&|line| has_tag(line, closing)).map_or_else(next_tag, |end| end + 1));
+            }
+            if CODE_TAGS.iter().any(|tag| text.starts_with(tag)) {
+                return Some(next_tag());
+            }
         }
         if !self.is_docstring() && starts_program_output(text) {
             return Some(self.lines.len());
@@ -196,7 +218,9 @@ impl<'a> Reader<'a> {
         let is_sentence = lines.iter().any(|line| code::has_sentence_word(line));
         // `Title` and then `-----`
         let is_title = is_underline(line_after);
-        if is_title || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
+        let is_table = is_table_rule(line_before) || is_table_rule(line_after) || lines.len() > 1;
+        let is_row = is_table && lines.iter().all(|line| line.contains(COLUMN_MARK));
+        if is_title || is_row || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
             return None;
         }
         let first_indent = indent_of(lines[0]);
@@ -236,6 +260,21 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// `endcode` for a line that starts with `@code` or `\code{.cpp}`, but nothing for `@codeowner`.
+fn closing_tag(text: &str) -> Option<&'static str> {
+    let text = text.strip_prefix(['@', '\\'])?;
+    let is_opening = |name: &str| {
+        let is_word = name.ends_with(|last: char| last.is_ascii_alphabetic());
+        let rest = text.strip_prefix(name);
+        rest.is_some_and(|rest| !is_word || !rest.starts_with(|next: char| next.is_ascii_alphanumeric()))
+    };
+    CLOSED_CODE_TAGS.iter().find(|(name, _)| is_opening(name)).map(|(_, closing)| *closing)
+}
+
+fn has_tag(line: &str, name: &str) -> bool {
+    line.match_indices(name).any(|(start, _)| line[..start].ends_with(['@', '\\']))
+}
+
 /// `go test` compares what an example prints with the lines after this one.
 fn starts_program_output(text: &str) -> bool {
     OUTPUT_TITLES.iter().any(|title| text.get(..title.len()).is_some_and(|start| start.eq_ignore_ascii_case(title)))
@@ -245,6 +284,11 @@ fn starts_program_output(text: &str) -> bool {
 /// cannot be joined with its other half.
 fn has_wanted_end(line: &str) -> bool {
     line.ends_with("  ") || line.trim_end().ends_with('-')
+}
+
+/// `--- | :---:`, below the titles of a table.
+fn is_table_rule(text: &str) -> bool {
+    text.contains('|') && text.contains('-') && text.bytes().all(|byte| b"|-: ".contains(&byte))
 }
 
 fn is_underline(text: &str) -> bool {

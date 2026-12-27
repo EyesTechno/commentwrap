@@ -95,6 +95,29 @@ const STARTS: &[&str] = &[
     "@cc_on",
     "@noflow",
     "@refresh",
+    "$Flow",
+    "CHECK:",
+    "CHECK-",
+    "CHECKSTYLE",
+    "RUN:",
+    "bearer:",
+    "expected-",
+    "flake8:",
+    "formatter:",
+    "@formatter:",
+    "gitleaks:",
+    "ktlint",
+    "pyre-",
+    "pyrefly:",
+    "pytype:",
+    "rome-",
+    "semgrep",
+    "spotless:",
+    "stylelint-",
+    "swift-format",
+    "tfsec:",
+    "ty:",
+    "x-release-please",
 ];
 /// A comment with one of these is a licence or a generated part, and is left alone.
 const FIXED_TEXTS: &[&str] = &[
@@ -106,6 +129,18 @@ const FIXED_TEXTS: &[&str] = &[
     "All rights reserved",
     "Licensed under",
     "DO NOT EDIT",
+    // The parts of the usual licences, which can be in a comment without the word "Copyright".
+    "Distributed under the",
+    "distributed under the",
+    "GNU Affero General",
+    "GNU General Public",
+    "GNU Lesser General",
+    "Mozilla Public License",
+    "Permission is hereby granted",
+    "Redistribution and use in source",
+    "SOFTWARE IS PROVIDED",
+    "This program is free software",
+    "Use of this source code is governed",
 ];
 
 pub fn is_directive(text: &str) -> bool {

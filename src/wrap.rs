@@ -61,11 +61,12 @@ const MIN_ITEMS: usize = 3;
 /// Lines that all end a sentence, or that all start with a capital letter, are not one paragraph.
 fn is_line_per_item(lines: &[&str]) -> bool {
     let ends_sentence = |line: &&str| line.ends_with(['.', '!', '?', ':']);
-    let starts_item = |line: &&str| !line.starts_with(|character: char| character.is_lowercase() || character == '(');
+    let goes_on = |line: &str| line.starts_with(|character: char| character.is_lowercase() || "({".contains(character));
+    let starts_item = |line: &&str| !goes_on(line);
     lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
 }
 
-/// If the first word of line `next` had room in the line before it, the author wanted the break.
+/// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before it, the author wanted the break.
 /// With `fill`, that is only so when the two lines also look like two sentences without a full
 /// stop.
 fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
@@ -78,7 +79,7 @@ fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width:
     if length_before > limits.width && sentence::goes_on_in(next, before) {
         return false;
     }
-    let next_word = next.split_whitespace().next().unwrap_or("");
+    let next_word = words::first_part(next);
     let has_room = length_before + 1 + next_word.chars().count() <= author_width;
     let is_new_sentence = next_word.starts_with(char::is_uppercase) && before.ends_with(char::is_alphanumeric);
     has_room && (!limits.fill || is_new_sentence)

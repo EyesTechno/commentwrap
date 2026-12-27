@@ -19,9 +19,7 @@ pub fn comments(source: &str) -> Result<Vec<Comment>, Unfinished> {
             b'#' if is_at_word_start(&cursor) => found.push(cursor.take_line_comment()),
             b'\n' => {
                 cursor.advance(1);
-                for document in waiting.drain(..) {
-                    skip_here_document(&mut cursor, &document)?;
-                }
+                skip_here_documents(&mut cursor, &mut waiting)?;
             }
             b'<' if cursor.starts_with("<<<") => cursor.advance(3),
             b'<' if cursor.starts_with("<<") => waiting.extend(read_here_document(&mut cursor)),
@@ -80,6 +78,9 @@ fn skip_double_quotes(cursor: &mut Cursor) -> Result<(), Unfinished> {
 /// `$( ... )` inside double quotes.
 fn skip_nested(cursor: &mut Cursor, open: u8, close: u8) -> Result<(), Unfinished> {
     let start = cursor.at;
+    // In `$((1 << a))` the `<<` does not start a text.
+    let is_arithmetic = cursor.starts_with("$((");
+    let mut waiting = Vec::new();
     cursor.advance(2);
     let mut depth = 1;
     while depth > 0 {
@@ -88,6 +89,12 @@ fn skip_nested(cursor: &mut Cursor, open: u8, close: u8) -> Result<(), Unfinishe
             Some(b'#') if is_at_word_start(cursor) => {
                 cursor.take_line_comment();
             }
+            Some(b'\n') => {
+                cursor.advance(1);
+                skip_here_documents(cursor, &mut waiting)?;
+            }
+            Some(b'<') if cursor.starts_with("<<<") => cursor.advance(3),
+            Some(b'<') if cursor.starts_with("<<") && !is_arithmetic => waiting.extend(read_here_document(cursor)),
             Some(byte) if byte == open || byte == close => {
                 depth = if byte == open { depth + 1 } else { depth - 1 };
                 cursor.advance(1);
@@ -147,6 +154,14 @@ fn read_here_document(cursor: &mut Cursor) -> Option<HereDocument> {
     Some(HereDocument { delimiter, can_be_indented, start })
 }
 
+/// Goes past the texts that the last line announced.
+fn skip_here_documents(cursor: &mut Cursor, waiting: &mut Vec<HereDocument>) -> Result<(), Unfinished> {
+    for document in waiting.drain(..) {
+        skip_here_document(cursor, &document)?;
+    }
+    Ok(())
+}
+
 fn skip_here_document(cursor: &mut Cursor, document: &HereDocument) -> Result<(), Unfinished> {
     while !cursor.is_at_end() {
         let length = cursor.rest().iter().position(|&byte| byte == b'\n').unwrap_or(cursor.rest().len());
@@ -183,5 +198,12 @@ mod tests {
         assert_eq!(found("cat <<-END\n# no\n\tEND\n# yes"), ["# yes"]);
         assert_eq!(found("a=$((1 << b))\n# yes"), ["# yes"]);
         assert_eq!(found("cat <<< text\n# yes"), ["# yes"]);
+    }
+
+    #[test]
+    fn a_text_inside_quotes_can_have_quotes_and_brackets() {
+        assert_eq!(found("a=\"$(cat <<END\nit's :)\n# no\nEND\n)\"\n# yes\n'# no'"), ["# yes"]);
+        assert_eq!(found("a=\"$((1 << b))\"\n# yes"), ["# yes"]);
+        assert_eq!(found("a=\"$(cat <<< b)\"\n# yes"), ["# yes"]);
     }
 }

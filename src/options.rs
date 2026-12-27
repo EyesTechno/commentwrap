@@ -24,6 +24,8 @@ A folder is read without its hidden files, those that Git ignores, node_modules,
 target, dist, build and generated files.
 ";
 
+const OPTIONS_WITH_VALUE: &[&str] = &["--width", "--tab-width", "--lang"];
+
 #[derive(Debug)]
 pub enum Action {
     Help,
@@ -43,7 +45,7 @@ pub struct Options {
 
 pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut options = Options::default();
-    let mut arguments = arguments;
+    let mut arguments = arguments.flat_map(separated);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "-h" | "--help" => return Ok(Action::Help),
@@ -60,6 +62,14 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Action, String> 
         }
     }
     Ok(Action::Wrap(options))
+}
+
+/// `--width=100` is `--width 100`. The name of a file can have a `=` too.
+fn separated(argument: String) -> Vec<String> {
+    match argument.split_once('=') {
+        Some((option, value)) if OPTIONS_WITH_VALUE.contains(&option) => vec![option.to_string(), value.to_string()],
+        _ => vec![argument],
+    }
 }
 
 fn number(option: &str, value: Option<String>) -> Result<usize, String> {

@@ -66,8 +66,22 @@ fn code_tables_and_drawings_do_not_change() {
     assert_unchanged("js", "// const a = firstFunction(secondFunction(1, 2));\n");
     assert_unchanged("js", "/**\n * @example\n * call the function with the name and the page\n */\n");
     assert_unchanged("rust", "/// | the first column | the second column of it |\n");
+    assert_unchanged("rust", "/// Name | Text\n/// --- | ---\n/// width | the longest line that it can have\n");
+    assert_unchanged("go", "// name | text of it\n// width | the longest line that it can have\n");
     assert_unchanged("go", "// client ---> the server of the page ---> database\n");
     assert_unchanged("yaml", "# image: registry.example.com/team/project/image:latest\n");
+}
+
+#[test]
+fn formulas_and_drawings_of_doxygen_do_not_change() {
+    assert_unchanged("c", "/**\n * @f[\n *   \\sum a + the width of all the pages of it\n * @f]\n */\n");
+    assert_unchanged("cpp", "/// \\dot\n/// digraph { the_first_page -> the_second_page }\n/// \\enddot\n");
+    assert_unchanged("c", "/**\n * \\verbatim\n * @this is what the program says at the end\n * \\endverbatim\n */\n");
+    // The text after the block is text again.
+    assert_eq!(
+        wrapped("cpp", "/// \\code{.cpp}\n/// a();\n/// \\endcode\n/// Gives the first value that the caller wants.\n"),
+        "/// \\code{.cpp}\n/// a();\n/// \\endcode\n/// Gives the first value that the\n/// caller wants.\n"
+    );
 }
 
 #[test]
@@ -77,6 +91,16 @@ fn comments_for_other_programs_do_not_change() {
     assert_unchanged("go", "//go:generate stringer -type=Pill -output=pill_string.go\n");
     assert_unchanged("shell", "#!/usr/bin/env -S bash -euo pipefail -o errtrace\n");
     assert_unchanged("c", "/* Copyright 2026 The authors of this long program */\n");
+    // These are for the line below, or compared with what a compiler says.
+    assert_unchanged("js", "// $FlowFixMe[incompatible-type] this is not the type of the value\n");
+    assert_unchanged("cpp", "// CHECK-NEXT: this is what the compiler has to say here\n");
+    assert_unchanged("python", "# pyre-fixme[7]: this is not the type of the value\n");
+}
+
+#[test]
+fn a_part_of_a_licence_does_not_change() {
+    assert_unchanged("go", "// Use of this source code is governed by the terms of the file LICENSE.\n");
+    assert_unchanged("python", "# By the authors\n\n# This program is free software: you can change it.\n");
 }
 
 #[test]
@@ -96,6 +120,37 @@ fn code_with_spaces_is_one_word_and_no_line_starts_like_a_list() {
         wrapped("js", "// It is the same since version number 2. Then it changed.\n"),
         "// It is the same since version\n// number 2. Then it changed.\n"
     );
+}
+
+#[test]
+fn a_line_that_starts_with_a_link_goes_on_with_the_one_before() {
+    // The link did not fit in the line before, so nobody wanted that break.
+    let input = "\
+// The name of the page that it shows, like in
+// {@link Some other page} and in the others that are there.
+";
+    let output = "\
+// The name of the page that it shows,
+// like in {@link Some other page} and
+// in the others that are there.
+";
+    assert_eq!(wrapped("js", input), output);
+}
+
+#[test]
+fn lines_that_start_with_code_in_braces_are_not_a_list() {
+    let input = "\
+// The first value that it can have here is the
+// {@code null} value of the page that it has
+// {@code null} again, as in the other pages.
+";
+    let output = "\
+// The first value that it can have here
+// is the {@code null} value of the page
+// that it has {@code null} again, as in
+// the other pages.
+";
+    assert_eq!(wrapped("java", input), output);
 }
 
 #[test]
