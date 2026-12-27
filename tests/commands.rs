@@ -491,6 +491,11 @@ fn a_block_comment_can_end_with_two_stars() {
 }
 
 #[test]
+fn commented_settings_with_texts_are_not_joined() {
+    assert_unchanged("yaml", "# next_page: Go to the page that is after this one.\n# last_page: Go to the last page\n");
+}
+
+#[test]
 fn the_text_of_a_tag_goes_on_in_its_column() {
     assert_eq!(
         wrapped("c", "/**\n * @param[in]   size    The size of the page in bytes.\n * @retval OK   Done.\n */\n"),

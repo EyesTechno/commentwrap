@@ -247,13 +247,15 @@ impl<'a> Reader<'a> {
         let without_bullet = |line: &'a str| line.trim().trim_start_matches("- ");
         let is_setting = code::is_entry(without_bullet(lines[0]))
             && [line_before, line_after].iter().any(|line| code::is_setting(without_bullet(line)));
+        // Settings with a text as their value, one in each line.
+        let has_only_entries = lines.len() > 1 && lines.iter().all(|line| code::is_entry(without_bullet(line)));
         let is_before_deeper = end < self.lines.len() && self.indent_at(end).len() > self.indent_at(end - 1).len();
         let opens_block = is_before_deeper && commented::opens_block(lines);
         // `Title` and then `-----`
         let is_title = is_underline(line_after);
         let is_table = is_table_rule(line_before) || is_table_rule(line_after) || lines.len() > 1;
         let is_row = is_table && lines.iter().all(|line| line.contains(COLUMN_MARK));
-        let is_code = is_setting || opens_block || touches_code && !is_sentence;
+        let is_code = is_setting || has_only_entries || opens_block || touches_code && !is_sentence;
         if is_title || is_row || is_code || self.is_unclear_in_docstring(end) {
             return None;
         }
