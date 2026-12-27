@@ -185,6 +185,26 @@ fn a_paragraph_that_would_change_again_does_not_stop_the_others() {
 }
 
 #[test]
+fn the_tags_of_html_are_part_of_the_sentence() {
+    let input = "\
+/**
+ * Gives the value of <code>page.get(a, b)</code>.<br>
+ * It is explained in the <a href=\"a.html\">list of the pages</a>.
+ */
+";
+    let output = "\
+/**
+ * Gives the value of
+ * <code>page.get(a, b)</code>.<br>
+ * It is explained in the
+ * <a href=\"a.html\">list of the
+ * pages</a>.
+ */
+";
+    assert_eq!(wrapped("java", input), output);
+}
+
+#[test]
 fn code_after_a_full_line_of_text_does_not_change() {
     let text = "# This is how you add the page of a user\n";
     assert_unchanged("python", &format!("{text}# pages[\"name\"] = page_of_the_user(user, name)\n"));
