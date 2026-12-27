@@ -1,5 +1,7 @@
 //! Tells code that somebody commented out from text.
 
+use crate::commented;
+
 const LINE_ENDS: &[char] = &[';', '{', '}', '='];
 const LINE_STARTS: &[&str] = &[
     "}", "{", "]", ")", "if (", "for (", "while (", "return ", "const ", "let ", "var ", "def ", "class ", "func ",
@@ -25,7 +27,7 @@ pub fn is_code(text: &str) -> bool {
     if text.ends_with(LINE_ENDS) && !is_sentence_before_mark(text) {
         return true;
     }
-    if is_assignment(text) || is_setting(text) || is_call(text) {
+    if is_assignment(text) || is_setting(text) || is_call(text) || commented::is_code(text) {
         return true;
     }
     let is_link = text.starts_with("{@");
@@ -38,7 +40,7 @@ pub fn is_code(text: &str) -> bool {
 /// Code that cannot be a part of the sentence of the line before. Others, such as `(a, b)` or
 /// `"name" [0]`, are often the end of one.
 pub fn is_statement(text: &str) -> bool {
-    if text.ends_with('{') {
+    if text.ends_with('{') || is_entry(text) && is_setting(text) || commented::has_code_before_comment(text) {
         return true;
     }
     let ends_like_code = text.ends_with(LINE_ENDS) && !is_sentence_before_mark(text);
@@ -65,7 +67,7 @@ pub fn has_sentence_word(text: &str) -> bool {
 }
 
 /// `name = value`, `name="value"`, but not `` `name=value` in a sentence ``
-fn is_assignment(text: &str) -> bool {
+pub fn is_assignment(text: &str) -> bool {
     let mut words = text.split_whitespace();
     if words.clone().next().is_some_and(|word| word.contains('=') && !word.starts_with('`')) {
         return true;
@@ -76,12 +78,28 @@ fn is_assignment(text: &str) -> bool {
 
 /// `name: value` or `"name": value`, as in YAML and JSON. A sentence can start with `Note:`, but it
 /// has a capital letter, and other words with none of these signs.
-fn is_setting(text: &str) -> bool {
+pub fn is_setting(text: &str) -> bool {
     let Some((name, value)) = text.split_once(':') else { return false };
-    let is_lower = name.trim_matches('"').starts_with(|character: char| character.is_lowercase());
-    let is_value = value.is_empty() || value.starts_with(' ') && value.split_whitespace().count() <= 2;
     let is_quoted = name.starts_with('"') && name.ends_with('"');
-    is_quoted || is_lower && is_name(name) && is_value
+    let is_short = value.split_whitespace().count() <= 2;
+    is_quoted || is_entry(text) && (is_short || is_quoted_value(value.trim_start()))
+}
+
+/// `name: text`, which can be code or the explanation of a name.
+pub fn is_entry(text: &str) -> bool {
+    let Some((name, value)) = text.split_once(':') else { return false };
+    let is_key = name.trim_matches('"').starts_with(char::is_lowercase) || name.contains('_');
+    is_key && is_name(name) && (value.is_empty() || value.starts_with(' '))
+}
+
+/// A list, or a text in quotes, which can go on in the next line.
+fn is_quoted_value(text: &str) -> bool {
+    let ends_with_quote = |quote: char| {
+        let inside = text.strip_prefix(quote);
+        inside.is_some_and(|inside| inside.find(quote).is_none_or(|end| end + 1 == inside.len()))
+    };
+    let is_list = text.starts_with(['[', '{', '(']) && !text.starts_with("{@");
+    is_list || ends_with_quote('"') || ends_with_quote('\'')
 }
 
 /// `name(...)` with nothing after it.
@@ -91,7 +109,7 @@ fn is_call(text: &str) -> bool {
     text.ends_with(')') && name.len() < text.len() && is_name(name)
 }
 
-fn is_name(word: &str) -> bool {
+pub fn is_name(word: &str) -> bool {
     let is_name_character = |character: char| character.is_alphanumeric() || "_-.[]$:>".contains(character);
     !word.is_empty() && word.chars().all(is_name_character)
 }
@@ -150,6 +168,8 @@ mod tests {
             "if (a) {",
             "docker run -it --rm web",
             "a[i] += b[i] * c[i]",
+            "title: \"The first of the pages that we have\"",
+            "when: (is_first or is_last) and that is the end",
         ];
         for line in lines {
             assert!(is_code(line), "{line}");
@@ -181,6 +201,8 @@ mod tests {
             "for the callers that need it, and (sometimes) for the rest",
             "Use --force to write the file even when it exists.",
             "It calls foo(a, b) after the timeout of 10 seconds",
+            "width: the most columns that a line can have",
+            "title: \"none\" if the page is the first one",
         ];
         for line in lines {
             assert!(!is_code(line), "{line}");

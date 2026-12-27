@@ -3,7 +3,7 @@
 use crate::block::{indent_of, Block};
 use crate::docstring::FieldIndent;
 use crate::shape::{self, Start};
-use crate::{code, docstring, sentence, words};
+use crate::{code, commented, docstring, sentence, words};
 
 /// How the text is written.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -235,11 +235,18 @@ impl<'a> Reader<'a> {
         let line_after = self.lines.get(end).map(|after| after.trim()).filter(|after| *after != "/").unwrap_or("");
         let touches_code = code::is_code(line_before) || code::is_code(line_after);
         let is_sentence = lines.iter().any(|line| code::has_sentence_word(line));
+        // `name: text` can be the explanation of a name, but not next to `name: 3`.
+        let without_bullet = |line: &'a str| line.trim().trim_start_matches("- ");
+        let is_setting = code::is_entry(without_bullet(lines[0]))
+            && [line_before, line_after].iter().any(|line| code::is_setting(without_bullet(line)));
+        let is_before_deeper = end < self.lines.len() && self.indent_at(end).len() > self.indent_at(end - 1).len();
+        let opens_block = is_before_deeper && commented::opens_block(lines);
         // `Title` and then `-----`
         let is_title = is_underline(line_after);
         let is_table = is_table_rule(line_before) || is_table_rule(line_after) || lines.len() > 1;
         let is_row = is_table && lines.iter().all(|line| line.contains(COLUMN_MARK));
-        if is_title || is_row || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
+        let is_code = is_setting || opens_block || touches_code && !is_sentence;
+        if is_title || is_row || is_code || self.is_unclear_in_docstring(end) {
             return None;
         }
         let first_indent = indent_of(lines[0]);
