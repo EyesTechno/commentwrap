@@ -159,6 +159,10 @@ fn the_last_paragraph_of_a_block_is_text_with_any_words() {
         wrapped("java", "/**\n * Ordered names, empty for pages without titles.\n */\n"),
         "/**\n * Ordered names, empty for pages\n * without titles.\n */\n"
     );
+    assert_eq!(
+        wrapped("java", "/**\n * @return {@code true} for {@code MAKE PAGE name}\n */\n"),
+        "/**\n * @return {@code true} for\n *   {@code MAKE PAGE name}\n */\n"
+    );
 }
 
 #[test]
