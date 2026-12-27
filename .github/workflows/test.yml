@@ -73,9 +73,24 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
       - run: rustup target add wasm32-unknown-unknown
       - run: page/build.sh
       - run: vscode/pack.py
       - run: python3 vscode/test/test_vsix.py
       - run: node --test vscode/test/*.test.js
+      - name: Keep the VS Code of the tests, so as not to download it each time
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vscode/test/editor/.vscode-test
+            vscode/test/editor/.vscode-test-web
+          key: vscode-${{ hashFiles('vscode/test/editor/version.js') }}
+      - working-directory: vscode/test/editor
+        run: npm ci --ignore-scripts && npx playwright install --with-deps chromium
+      - name: Try the extension in VS Code
+        working-directory: vscode/test/editor
+        run: xvfb-run --auto-servernum node desktop.js
+      - name: Try the extension in the browser version of VS Code
+        working-directory: vscode/test/editor
+        run: node web.js
