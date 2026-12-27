@@ -185,6 +185,39 @@ fn a_paragraph_that_would_change_again_does_not_stop_the_others() {
 }
 
 #[test]
+fn the_descriptions_of_a_helm_chart_are_text() {
+    let input = "\
+# -- The number of pages that the server can have
+# @default -- the number of pages of the machine where it is
+pages: 3
+
+## The number of names that the server can have
+## @param names The number of names that the server has
+names: 3
+
+# -- The first of the lines that the server writes
+# @raw
+lines: 3
+";
+    let output = "\
+# -- The number of pages that the server
+# can have
+# @default -- the number of pages of the machine where it is
+pages: 3
+
+## The number of names that the server
+## can have
+## @param names The number of names that the server has
+names: 3
+
+# -- The first of the lines that the server writes
+# @raw
+lines: 3
+";
+    assert_eq!(wrapped("yaml", input), output);
+}
+
+#[test]
 fn code_with_a_sentence_inside_does_not_change() {
     let yaml = "\
 # - name: \"The first of the pages is in the list\"

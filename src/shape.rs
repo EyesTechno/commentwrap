@@ -14,8 +14,8 @@ pub enum Start {
     Field(usize),
     /// `TODO: text`
     Label,
-    /// `<p>text`
-    Html,
+    /// `<p>text` or `-- text`
+    Marked,
     Text,
     /// It has to stay as it is.
     Fixed,
@@ -23,7 +23,8 @@ pub enum Start {
 
 const LABELS: &[&str] = &["TODO", "FIXME", "NOTE", "XXX", "HACK", "BUG", "WARNING", "SAFETY", "IMPORTANT"];
 const BULLETS: &[&str] = &["- ", "* ", "+ ", "• ", "– "];
-const HTML_STARTS: &[&str] = &["<p>", "<li>"];
+/// The tags of HTML before a text, and the mark of helm-docs, as in `# -- The name of the page`.
+const TEXT_MARKS: &[&str] = &["<p>", "<li>", "-- "];
 /// Tags that are part of a sentence.
 const INLINE_TAGS: &[&str] = &["a", "b", "c", "code", "em", "i", "strong", "tt"];
 const REFERENCE_TAGS: &[&str] = &["<see ", "<paramref ", "<typeparamref "];
@@ -44,8 +45,8 @@ pub fn start(text: &str) -> Start {
     if let Some(length) = item_mark_length(text) {
         return if is_fixed(&text[length..]) { Start::Fixed } else { Start::Item(length) };
     }
-    if let Some(inside) = HTML_STARTS.iter().find_map(|tag| text.strip_prefix(tag)).or_else(|| text_of_xml(text)) {
-        return if inside.is_empty() || is_fixed(inside.trim_start()) { Start::Fixed } else { Start::Html };
+    if let Some(inside) = TEXT_MARKS.iter().find_map(|mark| text.strip_prefix(mark)).or_else(|| text_of_xml(text)) {
+        return if inside.is_empty() || is_fixed(inside.trim_start()) { Start::Fixed } else { Start::Marked };
     }
     if is_fixed(text) {
         return Start::Fixed;
@@ -198,7 +199,7 @@ mod tests {
     #[test]
     fn a_sentence_can_start_with_a_tag() {
         assert_eq!(start("<b>Note:</b> it is not the first."), Start::Text);
-        assert_eq!(start("<returns><see langword=\"true\"/> if it is the first.</returns>"), Start::Html);
+        assert_eq!(start("<returns><see langword=\"true\"/> if it is the first.</returns>"), Start::Marked);
         assert_eq!(start("<a href=\"b\">Go to the page</a>"), Start::Fixed);
         assert_eq!(start("<div>This is a part of the page"), Start::Fixed);
     }

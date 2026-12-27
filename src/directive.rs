@@ -129,6 +129,8 @@ const FIXED_TEXTS: &[&str] = &[
     "All rights reserved",
     "Licensed under",
     "DO NOT EDIT",
+    // With it, helm-docs keeps the lines of a description.
+    "@raw",
     // The parts of the usual licences, which can be in a comment without the word "Copyright".
     "Distributed under the",
     "distributed under the",
