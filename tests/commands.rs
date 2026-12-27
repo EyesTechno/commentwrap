@@ -99,6 +99,37 @@ fn code_with_spaces_is_one_word_and_no_line_starts_like_a_list() {
 }
 
 #[test]
+fn a_line_that_starts_with_a_link_goes_on_with_the_one_before() {
+    // The link did not fit in the line before, so nobody wanted that break.
+    let input = "\
+// The name of the page that it shows, like in
+// {@link Some other page} and in the others that are there.
+";
+    let output = "\
+// The name of the page that it shows,
+// like in {@link Some other page} and
+// in the others that are there.
+";
+    assert_eq!(wrapped("js", input), output);
+}
+
+#[test]
+fn lines_that_start_with_code_in_braces_are_not_a_list() {
+    let input = "\
+// The first value that it can have here is the
+// {@code null} value of the page that it has
+// {@code null} again, as in the other pages.
+";
+    let output = "\
+// The first value that it can have here
+// is the {@code null} value of the page
+// that it has {@code null} again, as in
+// the other pages.
+";
+    assert_eq!(wrapped("java", input), output);
+}
+
+#[test]
 fn windows_line_ends_stay() {
     assert_eq!(
         wrapped("c", "// Gives the first value that the caller wants.\r\nint a;\r\n"),
