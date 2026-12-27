@@ -93,40 +93,80 @@ pub fn pieces<'a>(mut reader: Reader<'a>, margin: &'a str) -> Vec<Piece<'a>> {
     }
     reader.field_indent = usual_field_indent(&reader);
     reader.keep_until(end_of_summary(&reader));
-    let mut has_terms = false;
-    let mut entries_margin = None;
-    while reader.at < reader.lines.len() {
-        let text = reader.lines[reader.at].trim();
-        let is_entry = entries_margin.is_some_and(|margin| has_indent(&reader, margin));
-        let is_at_margin = has_indent(&reader, margin);
+    let mut sections = Sections { reader, margin, has_terms: false, entries_margin: None };
+    while sections.reader.at < sections.reader.lines.len() {
+        sections.read_part();
+    }
+    sections.reader.pieces
+}
+
+/// The part of the docstring where the reader is. The margin of the reader is the one of the text in
+/// that part.
+struct Sections<'a> {
+    reader: Reader<'a>,
+    /// The indentation of the docstring.
+    margin: &'a str,
+    /// In a section of NumPy such as `Parameters`.
+    has_terms: bool,
+    /// The indentation of the arguments, in a section of Google such as `Args:`.
+    entries_margin: Option<&'a str>,
+}
+
+impl Sections<'_> {
+    fn read_part(&mut self) {
+        let text = self.reader.lines[self.reader.at].trim();
+        let is_at_margin = has_indent(&self.reader, self.margin);
+        let is_entry = self.entries_margin.is_some_and(|margin| has_indent(&self.reader, margin));
         if is_at_margin {
-            reader.margin = margin;
-            reader.has_entries = false;
-            entries_margin = None;
+            self.leave_section();
         } else if is_entry {
-            reader.margin = entries_margin.unwrap_or(margin);
-            reader.has_entries = true;
+            self.go_back_to_entries();
         }
-        if let Some(end) = end_of_fixed_part(&reader) {
-            reader.keep_until(end);
-        } else if is_at_margin && is_numpy_title(&reader) {
-            has_terms = NUMPY_TERM_SECTIONS.contains(&text);
-            reader.keep_until(reader.at + 2);
-        } else if is_at_margin && (has_terms || google_section(text).is_some()) {
-            reader.keep_until(reader.at + 1);
-            reader.margin = deeper_margin(&reader, margin);
-            reader.has_entries = google_section(text) == Some(Section::Entries);
-            entries_margin = reader.has_entries.then_some(reader.margin);
+        if let Some(end) = end_of_fixed_part(&self.reader) {
+            self.reader.keep_until(end);
+        } else if is_at_margin && is_numpy_title(&self.reader) {
+            self.enter_numpy_section(text);
+        } else if is_at_margin && (self.has_terms || google_section(text).is_some()) {
+            self.enter_deeper_text(text);
         } else if is_entry && text.ends_with(':') {
-            // Its text comes below.
-            reader.keep_until(reader.at + 1);
-            reader.margin = deeper_margin(&reader, reader.margin);
-            reader.has_entries = false;
+            self.enter_text_of_entry();
         } else {
-            reader.read_piece();
+            self.reader.read_piece();
         }
     }
-    reader.pieces
+
+    fn leave_section(&mut self) {
+        self.reader.margin = self.margin;
+        self.reader.has_entries = false;
+        self.entries_margin = None;
+    }
+
+    /// After the text of an argument, which can be deeper than its name.
+    fn go_back_to_entries(&mut self) {
+        self.reader.margin = self.entries_margin.unwrap_or(self.margin);
+        self.reader.has_entries = true;
+    }
+
+    /// `title` has a line below it, which stays with it.
+    fn enter_numpy_section(&mut self, title: &str) {
+        self.has_terms = NUMPY_TERM_SECTIONS.contains(&title);
+        self.reader.keep_until(self.reader.at + 2);
+    }
+
+    /// `owner` is a title of Google or a term of NumPy.
+    fn enter_deeper_text(&mut self, owner: &str) {
+        self.reader.keep_until(self.reader.at + 1);
+        self.reader.margin = deeper_margin(&self.reader, self.margin);
+        self.reader.has_entries = google_section(owner) == Some(Section::Entries);
+        self.entries_margin = self.reader.has_entries.then_some(self.reader.margin);
+    }
+
+    /// `name:` alone, with its text in the next lines.
+    fn enter_text_of_entry(&mut self) {
+        self.reader.keep_until(self.reader.at + 1);
+        self.reader.margin = deeper_margin(&self.reader, self.reader.margin);
+        self.reader.has_entries = false;
+    }
 }
 
 fn is_docopt_mark(text: &str) -> bool {
