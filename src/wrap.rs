@@ -69,13 +69,13 @@ fn is_line_per_item(lines: &[&str]) -> bool {
 }
 
 /// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before
-/// it, the author wanted the break, and also after a `<br>` and before a title. With `fill`, that is
-/// only so when the two lines also look like two sentences without a full stop.
+/// it, the author wanted the break, and also after a `<br>` and before a title or a link. With
+/// `fill`, that is only so when the two lines also look like two sentences without a full stop.
 fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
     let (before, next) = (lines[next - 1], lines[next]);
     let length_before = line_start + before.chars().count();
     let ends_in_break_tag = BREAK_TAGS.iter().any(|tag| before.ends_with(tag));
-    if ends_in_break_tag || is_title(next) || sentence::starts_in(next, before) {
+    if ends_in_break_tag || is_title_or_link(next) || sentence::starts_in(next, before) {
         return true;
     }
     // The line before is going to be cut, so its last words need the ones that come after.
@@ -88,11 +88,12 @@ fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width:
     has_room && (!limits.fill || is_new_sentence)
 }
 
-/// `Example:` or `Ref: https://example.org/page`
-fn is_title(line: &str) -> bool {
+/// `Example:`, `https://example.org/page` or `Ref: https://example.org/page`
+fn is_title_or_link(line: &str) -> bool {
+    let is_link = |text: &str| text.contains("://") && !text.contains(' ');
     let (title, rest) = line.split_once(' ').unwrap_or((line, ""));
-    let is_link = rest.contains("://") && !rest.contains(' ');
-    title.starts_with(char::is_uppercase) && title.ends_with(':') && (rest.is_empty() || is_link)
+    let is_title = title.starts_with(char::is_uppercase) && title.ends_with(':');
+    is_link(line) || is_title && (rest.is_empty() || is_link(rest))
 }
 
 /// Wraps lines that are one text. Without `fill`, only if it helps with a line that is too long.
@@ -106,18 +107,31 @@ fn wrap_run(lines: &[&str], margins: &Margins, first_line: usize, closing: &str,
         last.push_str(closing);
     }
     let texts: Vec<&str> = lines.iter().map(|line| line.trim()).collect();
+    // The name of a link in a line of its own says nothing.
+    if matches!(texts[..], [text] if is_title_or_link(text)) {
+        return as_they_are;
+    }
     let mut parts = words::parts(&texts);
     if let Some(last) = parts.last_mut() {
         last.text.push_str(closing);
     }
     let filled = fill(&parts, margins, first_line, limits);
-    let count_long =
-        |lines: &[String]| lines.iter().filter(|line| columns(line, limits.tab_width) > limits.width).count();
-    if limits.fill || count_long(&filled) < count_long(&as_they_are) {
+    if limits.fill || is_shorter(&filled, &as_they_are, limits) {
         filled
     } else {
         as_they_are
     }
+}
+
+/// `true` with fewer lines that are too long, or with much less text out of the width. The second is
+/// for a sentence with a link that does not fit in any line.
+fn is_shorter(filled: &[String], as_they_are: &[String], limits: &Limits) -> bool {
+    let excesses = |lines: &[String]| -> Vec<usize> {
+        let excess = |line: &String| columns(line, limits.tab_width).saturating_sub(limits.width);
+        lines.iter().map(excess).filter(|&excess| excess > 0).collect()
+    };
+    let (after, before) = (excesses(filled), excesses(as_they_are));
+    after.len() < before.len() || 2 * after.iter().sum::<usize>() < before.iter().sum::<usize>()
 }
 
 fn fill(parts: &[Part], margins: &Margins, first_line: usize, limits: &Limits) -> Vec<String> {

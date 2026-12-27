@@ -228,10 +228,22 @@ fn the_markers_of_kubernetes_keep_their_line() {
 }
 
 #[test]
-fn a_link_with_its_name_keeps_its_line() {
-    let input = "// The number of pages that the server can have.\n// Ref: https://example.org/pages\n";
-    let output = "// The number of pages that the server\n// can have.\n// Ref: https://example.org/pages\n";
-    assert_eq!(wrapped("go", input), output);
+fn the_text_around_a_link_that_does_not_fit_is_wrapped() {
+    let link = "https://example.org/the/first/of/the/pages/that/we/have";
+    let input = format!("// Gives the value of the first page, as {link} says, or null if there is none.\n");
+    let output = format!("// Gives the value of the first page, as\n// {link}\n// says, or null if there is none.\n");
+    assert_eq!(wrapped("go", &input), output);
+    assert_eq!(wrapped("go", &output), output);
+    assert_unchanged("go", &format!("// Ref: {link}\n"));
+}
+
+#[test]
+fn a_link_keeps_its_line() {
+    for link in ["https://example.org/a", "Ref: https://example.org/pages"] {
+        let input = format!("// The number of pages that the server can have.\n// {link}\n");
+        let output = format!("// The number of pages that the server\n// can have.\n// {link}\n");
+        assert_eq!(wrapped("go", &input), output);
+    }
 }
 
 #[test]
