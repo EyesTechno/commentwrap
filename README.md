@@ -89,6 +89,14 @@ In Python it also wraps the docstrings: text, lists and the arguments in the sty
 +            default ones are used.
 ```
 
+The text of a tag that is in a column goes on in that column:
+
+```diff
+- * @param size    The size of the page in bytes, which has to be a power of two and not zero.
++ * @param size    The size of the page in bytes, which has to be a power of two
++ *                and not zero.
+```
+
 Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML and YAML.
 
 ## What it leaves alone
@@ -104,24 +112,21 @@ After it wraps a comment it reads the result again. If the words are not the sam
 
 ## How well it works
 
-Measured with 20 public projects that were not looked at while writing it, two for each language except TOML, whose files were in the others. A rule chose them before seeing any result: the second and the fourth with the most stars, of those with 5,000 to 6,000, less than 30 MB and changes since June 2026. For YAML they were charts of Helm with 500 to 6,000 stars. With 80 columns it changed 1,612 of their 4,667 files.
+Measured in December 2026 with 20 public projects that the program had never read, two for each language except TOML, whose files were in the others. A rule chose them before seeing any result: the 5th and the 35th with the most stars, of those with 2,000 to 3,000, less than 30 MB and changes since June 2026. For YAML they were charts of Helm with 100 to 500 stars. With 80 columns it changed 694 of their 4,384 files.
 
 | | |
 | --- | --- |
-| Files where the code changed, according to other parsers | 0 of 1,612 |
-| Files where the words of the comments changed | 0 of 1,612 |
-| Documentation comments that Markdown shows in another way | 0 of 1,719 |
-| Docstrings that changed in something more than white space | 0 of 241 |
+| Files where the code changed, according to other parsers | 0 of 694 |
+| Files where the words of the comments changed | 0 of 694 |
 | Files that a second run changes | 0 |
-| Long lines of text in comments that now fit | 8,818 of 9,545 (92 %) |
-| Long lines in docstrings that now fit, without counting the first line | 265 of 299 (89 %) |
-| Changes that a person would not want, in a sample read by hand | 3 of 165 |
+| Long lines of text that now fit | 5,635 of 6,462 (87 %) |
+| Changes that a person would not want, in a sample read by hand | 1 of 70 |
 
-A long line of text has more than 80 columns, five words or more and a space where it can be cut. Comments after code and lines about licences do not count. In 216 of the files the other parser did not understand some part, also before the change, so there the comparison is weaker.
+A long line of text is in a comment or a docstring, with nothing else in the line, and has more than 80 columns, five words or more and a space where it can be cut. Those that stay are what the next two parts say: licences, tables, first lines of docstrings, texts in Chinese... In 48 of the files the other parser did not understand some part, also before the change, so there the comparison is weaker.
 
-The result depends on the project: with 20 others, chosen in the same way and used to improve the program, 84 % of the long lines fit.
+The change that a person would not want was a command after a `TODO:`, taken for its text.
 
-The three changes were a line that ends too soon because the next one starts with a quote, an explanation that lost its columns after a label, and a line with only the last word. Two sentences without a full stop between them can also be joined by mistake, if the second does not start with a common word.
+The 97 projects that were used to improve the program give the same: the code and the words of their 24,685 files do not change, and 87 % of the 52,782 long lines fit.
 
 ## What it does not do yet
 
@@ -129,6 +134,9 @@ The three changes were a line that ends too soon because the next one starts wit
   - To go on in the next line, under the start of the comment. Black, Ruff, gofmt and Prettier, and rustfmt in a `struct`, then move that line to the indentation of the code, and the end of the sentence seems to be about what comes after it.
   - To move the comment to a line above. In a list it then seems to be about all that comes after it, and before an `else` it is in the wrong block. In 1,023 of these lines, from 20 public projects, only 208 were alone enough to move them. Of 70 of those, read by hand, 4 were worse than the long line. One was the version after an action of GitHub, `uses: actions/checkout@3d3c42e # v7.0.1`, which Dependabot and Renovate read in that line. So an option would leave four of each five lines as they are, and could stop other programs without saying it.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
+- `//text` without a space after the mark, which is taken for code that somebody commented out.
+- Two sentences without a full stop between them, in two lines, can be joined if the first one is too long and the second does not start with a common word.
+- Commented code with a sentence inside can be taken for text. To see how often, the 700,000 lines of code of the 20 projects were commented out: 230 changed, and most of those were the text of a string or of another comment.
 
 ## Licence
 
