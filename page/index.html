@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; form-action 'none'; base-uri 'none'"
+    />
+    <title>Wrap long code comments</title>
+    <meta
+      name="description"
+      content="Paste code and get it back with the long comments wrapped. The code does not change, and nothing leaves your browser."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d3557'/%3E%3Cpath d='M7 11h18v10H13' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M15 15l-6 6 6 6z' fill='%23ffb454'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Wrap long code comments</h1>
+      <p id="lead">
+        Paste your code. The comments that are too long are wrapped, and the code does not change. Everything stays in
+        your browser.
+      </p>
+      <noscript><p>This page needs JavaScript to wrap the comments in your browser.</p></noscript>
+      <form id="settings">
+        <label>
+          Language
+          <select id="language">
+            <option value="c">C</option>
+            <option value="cpp">C++</option>
+            <option value="go">Go</option>
+            <option value="java">Java</option>
+            <option value="javascript" selected>JavaScript</option>
+            <option value="python">Python</option>
+            <option value="rust">Rust</option>
+            <option value="shell">Shell</option>
+            <option value="toml">TOML</option>
+            <option value="typescript">TypeScript</option>
+            <option value="yaml">YAML</option>
+          </select>
+        </label>
+        <label>Width <input type="number" id="width" value="80" min="1" max="1000" required /></label>
+        <label>Columns of a tab <input type="number" id="tab-width" value="4" min="1" max="1000" required /></label>
+        <label class="check"><input type="checkbox" id="fill" /> Also join short lines</label>
+      </form>
+      <div id="panes">
+        <section>
+          <div class="bar">
+            <h2><label for="source">Your code</label></h2>
+            <button type="button" id="clear">Clear</button>
+          </div>
+          <textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        </section>
+        <section>
+          <div class="bar">
+            <h2 id="result-title">Result</h2>
+            <p id="status" role="status"></p>
+            <button type="button" id="copy" disabled>Copy</button>
+          </div>
+          <pre id="result" role="region" aria-labelledby="result-title" tabindex="0"></pre>
+        </section>
+      </div>
+      <footer>
+        <p>
+          The same program works <a href="https://github.com/EyesTechno/commentwrap">in the terminal and in CI</a>, for
+          whole folders. It leaves alone
+          <a href="https://github.com/EyesTechno/commentwrap#what-it-leaves-alone">code, tables, licences and more</a>.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
