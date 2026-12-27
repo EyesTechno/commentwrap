@@ -164,6 +164,14 @@ fn windows_line_ends_stay() {
 }
 
 #[test]
+fn the_documentation_of_a_variable_in_python_keeps_its_mark() {
+    assert_eq!(
+        wrapped("python", "#: Gives the first value that the caller wants.\na = 1\n"),
+        "#: Gives the first value that the caller\n#: wants.\na = 1\n"
+    );
+}
+
+#[test]
 fn fill_joins_short_lines() {
     let output = run(&["--lang", "go", "--fill"], "// One line that is\n// short, and\n// another.\n");
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "// One line that is short, and another.\n");
