@@ -43,6 +43,18 @@ The width is `max_line_length` of your `.editorconfig`, or 80, and the columns o
 
 In a folder it skips what `.gitignore` says, hidden files, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build` and generated files.
 
+With [pre-commit](https://pre-commit.com), which installs Rust if you do not have it:
+
+```yaml
+repos:
+  - repo: https://github.com/EyesTechno/commentwrap
+    rev: main
+    hooks:
+      - id: commentwrap
+```
+
+`pre-commit autoupdate --bleeding-edge` puts the last commit in `rev`. pre-commit gives the name of each file, so the generated ones are not skipped: use its `exclude`.
+
 In Python it also wraps the docstrings: text, lists and the arguments in the styles of Google, NumPy and Sphinx. Only white space changes.
 
 ```diff
