@@ -29,6 +29,7 @@ class Vsix(unittest.TestCase):
                 "[Content_Types].xml",
                 "extension.vsixmanifest",
                 "extension/LICENSE.txt",
+                "extension/changelog.md",
                 "extension/commentwrap.wasm",
                 "extension/extension.js",
                 "extension/icon.png",
@@ -53,12 +54,17 @@ class Vsix(unittest.TestCase):
         self.assertIn(f'version = "{self.package["version"]}"', CARGO.read_text(encoding="utf-8").splitlines())
         self.assertRegex(self.package["version"], r"^\d+\.\d+\.\d+$")
 
+    def test_the_list_of_changes_starts_with_this_version(self):
+        changes = self.archive.read("extension/changelog.md").decode()
+        self.assertEqual(re.findall(r"^## (.*)$", changes, flags=re.M)[0], self.package["version"])
+
     def test_the_files_that_the_manifests_name_exist(self):
         assets = [asset.get("Path") for asset in self.manifest.iterfind(".//vsx:Asset", NAMESPACE)]
         metadata = self.manifest.find("vsx:Metadata", NAMESPACE)
         named = [metadata.findtext(f"vsx:{field}", namespaces=NAMESPACE) for field in ("License", "Icon")]
         entries = [f"extension/{self.package[field].removeprefix('./')}" for field in ("main", "browser", "icon")]
-        self.assertEqual(set(assets + named + entries) - self.names, set())
+        listed = [f"extension/{name}" for name in self.package["files"]]
+        self.assertEqual(set(assets + named + entries + listed) - self.names, set())
 
     def test_it_starts_with_each_language_that_it_knows(self):
         code = self.archive.read("extension/extension.js").decode()
