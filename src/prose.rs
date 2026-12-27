@@ -284,7 +284,7 @@ impl<'a> Reader<'a> {
     fn hanging_indent(&self) -> usize {
         match self.start_of(self.at) {
             Start::Item(length) => length,
-            Start::Tag => TAG_INDENT,
+            Start::Tag => shape::tag_text_column(self.lines[self.at].trim()).unwrap_or(TAG_INDENT),
             Start::Field(name_length) => match self.field_indent {
                 FieldIndent::Spaces(spaces) => spaces,
                 FieldIndent::UnderText => name_length,
