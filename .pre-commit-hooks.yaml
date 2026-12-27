@@ -1,0 +1,6 @@
+- id: commentwrap
+  name: commentwrap
+  description: Wraps the code comments that are too long, without touching the code.
+  entry: commentwrap
+  language: rust
+  files: \.(c|h|cc|cpp|cxx|hh|hpp|hxx|go|java|js|jsx|mjs|cjs|ts|tsx|mts|cts|rs|py|pyi|sh|bash|toml|yaml|yml)$
