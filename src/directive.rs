@@ -109,7 +109,9 @@ const FIXED_TEXTS: &[&str] = &[
 ];
 
 pub fn is_directive(text: &str) -> bool {
-    STARTS.iter().any(|start| text.starts_with(start))
+    // This is asked for each word, so most of the list is discarded with one byte.
+    let first_byte = text.as_bytes().first();
+    STARTS.iter().any(|start| start.as_bytes().first() == first_byte && text.starts_with(start))
 }
 
 pub fn is_licence(lines: &[&str]) -> bool {
