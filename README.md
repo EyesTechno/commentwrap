@@ -100,7 +100,7 @@ Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML a
 - The first line of a Python docstring, because unittest, pydoc and others read it alone, and its examples, tables, blocks with their own indentation and lines such as `name : type`.
 - `` `code with spaces` `` and `{@link Some thing}`, which are never cut in two.
 
-After it wraps a comment it reads the result again. If the words or the paragraphs are not the same, or a second run would change it again, that comment stays as it was. If a string in the file never ends, the whole file stays as it was.
+After it wraps a comment it reads the result again. If the words are not the same, that comment stays as it was, and so does each paragraph that a second run would change again. If a string in the file never ends, the whole file stays as it was.
 
 ## How well it works
 

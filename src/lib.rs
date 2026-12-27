@@ -16,6 +16,7 @@ pub mod rewrite;
 mod scan;
 mod sentence;
 mod shape;
+mod stable;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 mod words;
