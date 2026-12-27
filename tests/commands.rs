@@ -137,6 +137,23 @@ fn fill_joins_short_lines() {
 }
 
 #[test]
+fn the_documentation_in_xml_is_text() {
+    let input = "\
+/// <summary>Gives the first value of all.</summary>
+/// <param name=\"a\">The first value that we want.</param>
+/// <include file=\"pages.xml\" path=\"docs/a\"/>
+";
+    let output = "\
+/// <summary>Gives the first value of
+/// all.</summary>
+/// <param name=\"a\">The first value that
+/// we want.</param>
+/// <include file=\"pages.xml\" path=\"docs/a\"/>
+";
+    assert_eq!(wrapped("cpp", input), output);
+}
+
+#[test]
 fn a_folder_is_rewritten_without_what_others_wrote() {
     let folder = Folder::new("folder");
     let long = "// Gives the first value that the caller wants.\n";
