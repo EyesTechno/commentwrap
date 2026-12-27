@@ -221,3 +221,23 @@ fn a_block_comment_that_is_not_text_does_not_change() {
     assert_unchanged("c", "/* first_function(second_function(1, 2));\n   third_function(1); */\n");
     assert_unchanged("c", "/*\n0.9.1 - the text of the first version of it\n0.9 - other\n*/\n");
 }
+
+#[test]
+fn two_sentences_without_a_full_stop_are_not_joined() {
+    assert_eq!(
+        wrapped("go", "// Find the zone and remove the record set\n// Maybe it can be removed\n"),
+        "// Find the zone and remove the record\n// set\n// Maybe it can be removed\n"
+    );
+    assert_eq!(
+        wrapped("go", "// It gives the same value as the one of\n// React\n"),
+        "// It gives the same value as the one of\n// React\n"
+    );
+}
+
+#[test]
+fn the_end_of_a_line_that_is_cut_goes_with_the_next_words() {
+    // It says that the author had more room, and did not use it below.
+    let longest = "// This line is the longest of them all, and it is alone.\n//\n";
+    let output = wrapped("go", &format!("{longest}// It checks all the numbers that are in the\n// memory.\n"));
+    assert!(output.ends_with("//\n// It checks all the numbers that are in\n// the memory.\n"), "{output}");
+}
