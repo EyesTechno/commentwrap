@@ -3,6 +3,7 @@
 
 mod block;
 mod code;
+mod commented;
 mod directive;
 mod docstring;
 pub mod editorconfig;

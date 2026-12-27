@@ -185,6 +185,27 @@ fn a_paragraph_that_would_change_again_does_not_stop_the_others() {
 }
 
 #[test]
+fn code_with_a_sentence_inside_does_not_change() {
+    let yaml = "\
+# - name: \"The first of the pages is in the list\"
+#   when: \"'page' in the_names or is_the_first\"
+#   text: it is only used when the page is new
+#   count: 3
+";
+    let python = "\
+# if page not in names and (is_new or is_the_first):
+#     save(page)
+";
+    let javascript = "\
+// const text = \"the page is not in the list of names\"
+// save(page, text); // it is the first of the pages
+";
+    for (language, code) in [("yaml", yaml), ("python", python), ("javascript", javascript)] {
+        assert_eq!(wrapped(language, code), code);
+    }
+}
+
+#[test]
 fn the_tags_of_html_are_part_of_the_sentence() {
     let input = "\
 /**
