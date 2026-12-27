@@ -164,6 +164,18 @@ fn lines_that_start_with_code_in_braces_are_not_a_list() {
 }
 
 #[test]
+fn the_last_paragraph_of_a_block_is_text_with_any_words() {
+    assert_eq!(
+        wrapped("java", "/**\n * Ordered names, empty for pages without titles.\n */\n"),
+        "/**\n * Ordered names, empty for pages\n * without titles.\n */\n"
+    );
+    assert_eq!(
+        wrapped("java", "/**\n * @return {@code true} for {@code MAKE PAGE name}\n */\n"),
+        "/**\n * @return {@code true} for\n *   {@code MAKE PAGE name}\n */\n"
+    );
+}
+
+#[test]
 fn windows_line_ends_stay() {
     assert_eq!(
         wrapped("c", "// Gives the first value that the caller wants.\r\nint a;\r\n"),
@@ -254,6 +266,14 @@ fn text_next_to_code_is_wrapped_and_the_code_is_not() {
     assert_eq!(
         wrapped("yaml", "# This is the text that explains the setting below.\n# limits:\n#   cpu: 100m\n"),
         "# This is the text that explains the\n# setting below.\n# limits:\n#   cpu: 100m\n"
+    );
+}
+
+#[test]
+fn the_stars_of_a_block_can_be_below_its_slash() {
+    assert_eq!(
+        wrapped("c", "/*\n* Gives the first value that the caller wants.\n*/\n"),
+        "/*\n* Gives the first value that the caller\n* wants.\n*/\n"
     );
 }
 
