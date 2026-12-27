@@ -13,6 +13,7 @@ mod options;
 mod prose;
 mod rewrite;
 mod scan;
+mod sentence;
 mod shape;
 mod words;
 mod wrap;

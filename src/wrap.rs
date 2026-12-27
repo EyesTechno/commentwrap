@@ -1,6 +1,7 @@
 //! Puts the line breaks of a paragraph in their place.
 
 use crate::prose::Paragraph;
+use crate::sentence;
 use crate::words::{self, Part};
 
 #[derive(Debug, Clone, Copy)]
@@ -35,7 +36,7 @@ pub fn wrap(paragraph: &Paragraph, margins: &Margins, author_width: usize, limit
     for end in 1..=texts.len() {
         let is_end_of_run = end == texts.len() || has_line_per_item || {
             let line_start = columns(margin_of(margins, end - 1), limits.tab_width);
-            is_wanted_break(&texts, end, line_start, author_width, limits.fill)
+            is_wanted_break(&texts, end, line_start, author_width, limits)
         };
         if is_end_of_run {
             let closing = if end == texts.len() { margins.closing } else { "" };
@@ -64,15 +65,22 @@ fn is_line_per_item(lines: &[&str]) -> bool {
     lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
 }
 
-/// If the first word of line `next` had room in the line before it, the author wanted the break.
-/// With `fill`, that is only so when the two lines also look like two sentences without a full
-/// stop.
-fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, fill: bool) -> bool {
-    let next_word = lines[next].split_whitespace().next().unwrap_or("");
-    let length_together = line_start + lines[next - 1].chars().count() + 1 + next_word.chars().count();
-    let has_room = length_together <= author_width;
-    let is_new_sentence = next_word.starts_with(char::is_uppercase) && lines[next - 1].ends_with(char::is_alphanumeric);
-    has_room && (!fill || is_new_sentence)
+/// If the first word of line `next` had room in the line before it, the author wanted the break. With
+/// `fill`, that is only so when the two lines also look like two sentences without a full stop.
+fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
+    let (before, next) = (lines[next - 1], lines[next]);
+    let length_before = line_start + before.chars().count();
+    if sentence::starts_in(next, before) {
+        return true;
+    }
+    // The line before is going to be cut, so its last words need the ones that come after.
+    if length_before > limits.width && sentence::goes_on_in(next, before) {
+        return false;
+    }
+    let next_word = next.split_whitespace().next().unwrap_or("");
+    let has_room = length_before + 1 + next_word.chars().count() <= author_width;
+    let is_new_sentence = next_word.starts_with(char::is_uppercase) && before.ends_with(char::is_alphanumeric);
+    has_room && (!limits.fill || is_new_sentence)
 }
 
 /// Wraps lines that are one text. Without `fill`, only if it helps with a line that is too long.
