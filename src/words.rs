@@ -42,7 +42,7 @@ pub fn first_part(text: &str) -> &str {
     &text[..part_length(text)]
 }
 
-/// The bytes up to the first space that is not in code or in braces.
+/// The bytes up to the first space that is not in code, in braces or in a tag.
 fn part_length(text: &str) -> usize {
     let mut position = 0;
     while let Some(character) = text[position..].chars().next() {
@@ -52,6 +52,7 @@ fn part_length(text: &str) -> usize {
         position += match character {
             '`' => code_length(&text[position..]),
             '{' if text[position..].starts_with("{@") => braces_length(&text[position..]),
+            '<' => shape::inline_tag_length(&text[position..]).max(1),
             _ => character.len_utf8(),
         };
     }
@@ -103,6 +104,13 @@ mod tests {
         assert_eq!(texts("a `b c`, d"), ["a", "`b c`,", "d"]);
         assert_eq!(texts("see {@link A b} now"), ["see", "{@link A b}", "now"]);
         assert_eq!(texts("a ` b c"), ["a", "`", "b", "c"]);
+    }
+
+    #[test]
+    fn a_tag_is_not_cut() {
+        assert_eq!(texts("or <see cref=\"A\"/> if so"), ["or", "<see cref=\"A\"/>", "if", "so"]);
+        assert_eq!(texts("the <a href=\"b\">c d</a>"), ["the <a href=\"b\">c", "d</a>"]);
+        assert_eq!(texts("if a <b and c> d"), ["if", "a <b", "and", "c>", "d"]);
     }
 
     #[test]

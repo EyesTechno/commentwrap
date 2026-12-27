@@ -24,6 +24,9 @@ pub enum Start {
 const LABELS: &[&str] = &["TODO", "FIXME", "NOTE", "XXX", "HACK", "BUG", "WARNING", "SAFETY", "IMPORTANT"];
 const BULLETS: &[&str] = &["- ", "* ", "+ ", "• ", "– "];
 const HTML_STARTS: &[&str] = &["<p>", "<li>"];
+/// Tags that are part of a sentence.
+const INLINE_TAGS: &[&str] = &["a", "b", "c", "code", "em", "i", "strong", "tt"];
+const REFERENCE_TAGS: &[&str] = &["<see ", "<paramref ", "<typeparamref "];
 /// The documentation that Visual Studio reads in C++.
 const XML_TAGS: &[&str] = &["exception", "param", "remarks", "returns", "summary", "typeparam", "value"];
 /// `| a table`, `# a title`, `> a quote`, `<p>`, `[link]: address`...
@@ -68,7 +71,7 @@ pub fn can_start_line(text: &str) -> bool {
     let word = text.split_whitespace().next().unwrap_or("");
     let is_bullet = BULLETS.iter().any(|bullet| bullet.trim_end() == word) || matches!(word, "*/" | "—");
     let is_plain = !is_bullet
-        && (is_role(word) || !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end())))
+        && (is_role(word) || is_reference(text) || !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end())))
         && number_length(word) != Some(word.len())
         && !word.starts_with(['@', '*'])
         && !is_label(word);
@@ -76,7 +79,8 @@ pub fn can_start_line(text: &str) -> bool {
 }
 
 fn is_fixed(text: &str) -> bool {
-    !is_role(text) && FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
+    let starts_in_sentence = is_role(text) || is_sentence_with_tag(text);
+    !starts_in_sentence && FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
         || DRAWING_MARKS.iter().any(|mark| text.contains(mark))
         || text.chars().any(is_drawing_or_wide)
         || !text.contains(char::is_alphabetic)
@@ -97,6 +101,32 @@ fn is_drawing_or_wide(character: char) -> bool {
 pub fn is_role(text: &str) -> bool {
     let Some((name, _)) = text.strip_prefix(':').and_then(|text| text.split_once(":`")) else { return false };
     !name.is_empty() && name.chars().all(|character| character.is_ascii_alphabetic() || ":-+".contains(character))
+}
+
+/// `<b>One word</b> of a sentence`, but not `<a href="b">All the line</a>`, which can be code.
+fn is_sentence_with_tag(text: &str) -> bool {
+    let tag_length = inline_tag_length(text);
+    let is_sentence = !text.ends_with('>') && code::has_sentence_word(&text[tag_length..]);
+    tag_length > 0 && (is_reference(text) || is_sentence)
+}
+
+/// `<see cref="Name"/>`, which only the documentation in XML has.
+fn is_reference(text: &str) -> bool {
+    REFERENCE_TAGS.iter().any(|tag| text.starts_with(tag))
+}
+
+/// The length of the tag that starts here, with its attributes, or 0 if there is none that can be
+/// in a sentence.
+pub fn inline_tag_length(text: &str) -> usize {
+    let Some((tag, _)) = text.strip_prefix('<').and_then(|text| text.split_once('>')) else { return 0 };
+    let name = tag.split([' ', '/']).next().unwrap_or("");
+    // Not `a <b and c> d`.
+    let is_tag = tag.contains('=') || !tag.contains(' ');
+    if is_tag && (INLINE_TAGS.contains(&name) || is_reference(text)) {
+        tag.len() + "<>".len()
+    } else {
+        0
+    }
 }
 
 /// `[name]: https://...`
@@ -149,6 +179,14 @@ mod tests {
         assert_eq!(start("@param a the first"), Start::Tag);
         assert_eq!(start("TODO(ana): fix it"), Start::Label);
         assert_eq!(start("A line of text."), Start::Text);
+    }
+
+    #[test]
+    fn a_sentence_can_start_with_a_tag() {
+        assert_eq!(start("<b>Note:</b> it is not the first."), Start::Text);
+        assert_eq!(start("<returns><see langword=\"true\"/> if it is the first.</returns>"), Start::Html);
+        assert_eq!(start("<a href=\"b\">Go to the page</a>"), Start::Fixed);
+        assert_eq!(start("<div>This is a part of the page"), Start::Fixed);
     }
 
     #[test]
