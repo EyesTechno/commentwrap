@@ -188,7 +188,7 @@ impl<'a> Reader<'a> {
             Start::Fixed => false,
             Start::Item(_) => extra_indent < CODE_INDENT || self.has_item_before || self.is_docstring(),
             Start::Tag => self.markup == Markup::Tags && extra_indent == 0,
-            Start::Field(_) | Start::Label | Start::Html | Start::Text => extra_indent == 0,
+            Start::Field(_) | Start::Label | Start::Marked | Start::Text => extra_indent == 0,
         }
     }
 

@@ -25,9 +25,10 @@ pub struct Language {
 }
 
 const SLASHES: &[&str] = &["///", "//!", "//"];
-const HASH: &[&str] = &["#"];
+/// Many charts of Helm have `## text`.
+const HASH: &[&str] = &["##", "#"];
 /// Sphinx takes `#: text` for the documentation of a variable.
-const PYTHON_HASH: &[&str] = &["#:", "#"];
+const PYTHON_HASH: &[&str] = &["#:", "##", "#"];
 
 const LANGUAGES: &[Language] = &[
     slashes("c", Syntax::C, &["c", "h"]),
