@@ -19,8 +19,8 @@ const COMMENT_MARKS: &[&str] = &[" //", " # ", " /*"];
 const ENDS_BEFORE_COMMENT: &[char] = &[';', '{', '}', ',', '(', '[', ')', ':'];
 /// The spaces that Python has before a comment. A sentence does not have them.
 const PYTHON_COMMENT_MARK: &str = "  # ";
-/// The start of a list, and of a condition in a shell.
-const LIST_STARTS: &[&str] = &["['", "[\"", "[{", "[ ", "[["];
+/// The start of a list or an object, and of a condition in a shell.
+const LIST_STARTS: &[&str] = &["['", "[\"", "[{", "[ ", "[[", "{\"", "{'"];
 /// What only a text inside code has: the values of a shell or Python, and the end of a line in C.
 const VALUES_IN_TEXT: &[&str] = &["\"$(", " f\"", "(f\"", " f'", "(f'", "\\n\""];
 /// What a sentence has only between backticks.
@@ -40,6 +40,8 @@ pub fn is_code(text: &str) -> bool {
         || is_open_call(text)
         || is_command_with_text(text)
         || is_row_of_data(text)
+        || is_object(text)
+        || is_text_argument(text)
         || LIST_STARTS.iter().any(|start| text.starts_with(start))
         || VALUES_IN_TEXT.iter().any(|mark| text.contains(mark))
 }
@@ -106,6 +108,17 @@ fn is_row_of_data(text: &str) -> bool {
     first.matches('|').count() >= MIN_BARS && first.starts_with(char::is_alphanumeric)
 }
 
+/// `{ name: "first", text: "It is the first of the pages" },`, but not `{ a, b }. Both are pages`.
+fn is_object(text: &str) -> bool {
+    text.strip_prefix("{ ").and_then(|inside| inside.split(' ').next()).is_some_and(|name| name.ends_with(':'))
+}
+
+/// `"It is the first of the pages",`, but not `"first" or "last",`.
+fn is_text_argument(text: &str) -> bool {
+    let inside = text.strip_prefix('"').and_then(|text| text.strip_suffix("\","));
+    inside.is_some_and(|inside| !inside.contains('"'))
+}
+
 /// `if a and b:`, before a line with more indentation. Without that line, it can be a sentence.
 pub fn opens_block(lines: &[&str]) -> bool {
     let is_start = |line: &&str| BLOCK_STARTS.iter().any(|start| line.trim_start().starts_with(start));
@@ -132,6 +145,8 @@ mod tests {
             "A-1|first|the first of the pages",
             "List<String> names = read(\"names\", \"The names of the pages\")",
             "first, last, err := read(pages, \"the names of the pages\", name)",
+            "{ name: 'first', text: 'It is the first of the pages' },",
+            "\"the page %d is not in the list\",",
             "}, 2*time.Minute, \"the page was not ready to be read\")",
             "\"the first of the pages that are in the list, or \" +",
             "if [ -z \"$name\" ]; then fail \"the page is not in the list\"; fi",
@@ -152,6 +167,8 @@ mod tests {
             "return the page when it is new",
             "see https://example.org/a # b",
             "a|b is one of the two",
+            "\"first\" or \"last\",",
+            "{ first, last }. Both are pages of the list",
             "The first call of the program is name = read(\"names\") and then the others",
             "It is the same as `name := read()` in the first page",
             "Waits until the page is ready; then reads it",
