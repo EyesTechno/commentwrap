@@ -143,7 +143,7 @@ const NOT_PLAIN_STARTS: &[&str] = &["*", "//", "/*", "#"];
 fn plain_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Option<Block<'a>> {
     let text = &source[comment.start..comment.end];
     let opening = opening_mark(text);
-    let content = text[opening.len()..text.len() - "*/".len()].trim_end();
+    let content = without_last_stars(&text[opening.len()..text.len() - "*/".len()]).trim_end();
     let first_line = content.lines().next()?;
     let spaces = indent_of(first_line);
     let first_text = &first_line[spaces.len()..];
@@ -172,6 +172,16 @@ fn plain_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Opt
         markup: Markup::Tags,
         opens_with_text: true,
     })
+}
+
+/// Some projects close with `**/`. In `**bold***/` the stars are of the text.
+fn without_last_stars(content: &str) -> &str {
+    let without_stars = content.trim_end_matches('*');
+    if without_stars.ends_with(char::is_whitespace) {
+        without_stars
+    } else {
+        content
+    }
 }
 
 pub fn indent_of(line: &str) -> &str {

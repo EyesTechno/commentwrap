@@ -479,6 +479,18 @@ fn a_block_comment_without_stars_keeps_its_shape() {
 }
 
 #[test]
+fn a_block_comment_can_end_with_two_stars() {
+    assert_eq!(
+        wrapped("c", "/** @file\n  Gives the first value that the caller wants.\n\n**/\n"),
+        "/** @file\n  Gives the first value that the caller\n  wants.\n\n**/\n"
+    );
+    assert_eq!(
+        wrapped("c", "/*\n  Gives the first value that the caller **wants***/\n"),
+        "/*\n  Gives the first value that the\n  caller **wants***/\n"
+    );
+}
+
+#[test]
 fn a_block_comment_that_is_not_text_does_not_change() {
     let code = "This is the text of a comment in the code in C.";
     assert_unchanged("go", &format!("/*\n#include <stdio.h>\n// {code}\n*/\nimport \"C\"\n"));
