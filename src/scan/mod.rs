@@ -91,6 +91,14 @@ mod tests {
     }
 
     #[test]
+    fn a_raw_string_of_cpp_can_say_its_characters() {
+        for prefix in ["u8", "u", "U", "L"] {
+            assert_eq!(found("cpp", &format!("a = {prefix}R\"(\n// no\n)\"; // yes")), ["// yes"], "{prefix}");
+        }
+        assert_eq!(found("cpp", "a = NAMER\"(\"; // yes"), ["// yes"]);
+    }
+
+    #[test]
     fn rust_has_lifetimes_and_comments_inside_comments() {
         assert_eq!(found("rust", "fn a<'a>(b: &'a str) {} // it's"), ["// it's"]);
         assert_eq!(found("rust", "let q = '\"'; /* a /* b */ c */"), ["/* a /* b */ c */"]);
