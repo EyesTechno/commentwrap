@@ -2,6 +2,7 @@
 //! language have to be read too.
 
 mod cursor;
+mod python;
 mod shell;
 mod strings;
 mod yaml;
@@ -15,6 +16,8 @@ pub enum Kind {
     Line,
     /// `/* ... */`
     Block,
+    /// The string of Python that describes a file, a class or a function.
+    Docstring,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,18 +37,19 @@ pub fn comments(source: &str, language: &Language) -> Result<Vec<Comment>, Unfin
     match language.syntax {
         Syntax::Shell => shell::comments(source),
         Syntax::Yaml => yaml::comments(source),
-        Syntax::Python | Syntax::Toml => hash_comments(source, language.syntax),
+        Syntax::Python => python::comments(source),
+        Syntax::Toml => toml_comments(source),
         _ => slash_comments(source, language.syntax),
     }
 }
 
-fn hash_comments(source: &str, syntax: Syntax) -> Result<Vec<Comment>, Unfinished> {
+fn toml_comments(source: &str) -> Result<Vec<Comment>, Unfinished> {
     let mut cursor = Cursor::new(source);
     let mut found = Vec::new();
     while !cursor.is_at_end() {
         if cursor.starts_with("#") {
             found.push(cursor.take_line_comment());
-        } else if !strings::skip(&mut cursor, syntax)? {
+        } else if !strings::skip(&mut cursor, Syntax::Toml)? {
             cursor.advance(1);
         }
     }

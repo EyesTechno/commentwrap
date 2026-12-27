@@ -6,6 +6,7 @@ use std::process::ExitCode;
 mod block;
 mod code;
 mod directive;
+mod docstring;
 mod files;
 mod language;
 mod options;

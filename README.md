@@ -41,6 +41,15 @@ commentwrap --lang rust < main.rs   # from a pipe or an editor
 
 A tab counts as 4 columns; `--tab-width 8` changes that. In a folder it skips hidden files, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build` and generated files.
 
+In Python it also wraps the docstrings: text, lists and the arguments in the styles of Google, NumPy and Sphinx. Only white space changes.
+
+```diff
+     Args:
+-        path (str): The file with the settings. If it does not exist, the default ones are used.
++        path (str): The file with the settings. If it does not exist, the
++            default ones are used.
+```
+
 Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML and YAML.
 
 ## What it leaves alone
@@ -49,6 +58,7 @@ Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML a
 - Comments for other programs: `eslint-disable`, `@ts-expect-error`, `noqa`, `//go:generate`, `shellcheck`, licences...
 - Code blocks, `@example`, tables, titles, drawings and code that somebody commented out.
 - Line breaks that you wanted. If the next word had room in the line and you did not put it there, the break stays.
+- The first line of a Python docstring, because unittest, pydoc and others read it alone, and its examples, tables, blocks with their own indentation and lines such as `name : type`.
 - `` `code with spaces` `` and `{@link Some thing}`, which are never cut in two.
 
 After it wraps a comment it reads the result again. If the words or the paragraphs are not the same, or a second run would change it again, that comment stays as it was. If a string in the file never ends, the whole file stays as it was.
@@ -71,7 +81,6 @@ The other 15 files are templates that the YAML parser cannot read. The three mis
 ## What it does not do yet
 
 - Comments after code in the same line.
-- Python docstrings.
 - `/* ... */` of several lines without a `*` in each one.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
 - `.gitignore` and `.editorconfig` are not read.
