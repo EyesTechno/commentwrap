@@ -9,7 +9,7 @@ pub struct Part {
     pub space: String,
 }
 
-/// A part is a word, `code with spaces` or a `{@link Some thing}`. A word that would mean something
+/// A part is a word, `code with spaces`, a `{@link Some thing}` or the `{some | type}` of a tag. A word that would mean something
 /// else at the start of a line, such as `-` or `@param`, goes with the one before it.
 pub fn parts(lines: &[&str]) -> Vec<Part> {
     let mut found: Vec<Part> = Vec::new();
@@ -18,7 +18,9 @@ pub fn parts(lines: &[&str]) -> Vec<Part> {
     while !rest.trim_start().is_empty() {
         let word_start = rest.len() - rest.trim_start().len();
         let (space, from_word) = rest.split_at(word_start);
-        let (word, after) = from_word.split_at(part_length(from_word));
+        let is_after_tag = found.last().is_some_and(|last| last.text.starts_with('@'));
+        let type_length = if is_after_tag && from_word.starts_with('{') { braces_length(from_word) } else { 0 };
+        let (word, after) = from_word.split_at(type_length + part_length(&from_word[type_length..]));
         match found.last_mut() {
             Some(last) if !shape::can_start_line(from_word) => {
                 last.text.push_str(space);
@@ -63,8 +65,20 @@ fn code_length(text: &str) -> usize {
     marks
 }
 
+/// `{@code a { b } }`. If it has no end, only the first brace.
 fn braces_length(text: &str) -> usize {
-    text.find('}').map_or(1, |position| position + 1)
+    let mut depth = 0;
+    for (position, character) in text.char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return position + 1;
+        }
+    }
+    1
 }
 
 #[cfg(test)]
@@ -80,6 +94,14 @@ mod tests {
         assert_eq!(texts("a `b c`, d"), ["a", "`b c`,", "d"]);
         assert_eq!(texts("see {@link A b} now"), ["see", "{@link A b}", "now"]);
         assert_eq!(texts("a ` b c"), ["a", "`", "b", "c"]);
+    }
+
+    #[test]
+    fn braces_can_have_others_inside_and_the_type_of_a_tag_is_one_part() {
+        assert_eq!(texts("as {@code if (a) { b }}, c"), ["as", "{@code if (a) { b }},", "c"]);
+        assert_eq!(texts("@param {a | { b: c }} [d] the e"), ["@param", "{a | { b: c }}", "[d]", "the", "e"]);
+        assert_eq!(texts("the {a b"), ["the", "{a", "b"]);
+        assert_eq!(texts("@param {a b"), ["@param", "{a", "b"]);
     }
 
     #[test]
