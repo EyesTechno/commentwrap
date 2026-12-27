@@ -13,11 +13,16 @@
   },
   "homepage": "https://github.com/EyesTechno/commentwrap#readme",
   "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#1d3557",
+    "theme": "dark"
+  },
   "categories": ["Formatters"],
-  "keywords": ["comment", "wrap", "rewrap", "reflow", "line length"],
+  "keywords": ["comment", "docstring", "wrap", "rewrap", "reflow", "hard wrap", "line length"],
   "engines": {
     "vscode": "^1.75.0"
   },
+  "files": ["LICENSE.txt", "changelog.md", "commentwrap.wasm", "extension.js", "icon.png", "readme.md"],
   "main": "./extension.js",
   "browser": "./extension.js",
   "capabilities": {

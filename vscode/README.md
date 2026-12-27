@@ -2,11 +2,7 @@
 
 Wraps the code comments that are too long, **without touching the code**. C, C++, Go, Java, JavaScript, TypeScript, Rust, Python with its docstrings, shell, TOML and YAML.
 
-```diff
--  // - a missing key takes the default value, and a key that does not exist any more is kept, because an older version may need it
-+  // - a missing key takes the default value, and a key that does not exist any
-+  //   more is kept, because an older version may need it
-```
+![Two long comments wrapped with Alt+Q in the editor](https://raw.githubusercontent.com/EyesTechno/commentwrap/main/vscode/demo.gif)
 
 | Command | |
 | --- | --- |
@@ -16,6 +12,14 @@ Wraps the code comments that are too long, **without touching the code**. C, C++
 It leaves alone tables, lists, code blocks, licences, comments for other programs such as `eslint-disable`, and the line breaks that you wanted. It is one step to undo, and the cursor stays in its word. If there is nothing to do, it says so in the status bar.
 
 It needs no other program and no network, and it also works in [vscode.dev](https://vscode.dev).
+
+## If you also have Rewrap
+
+[Rewrap](https://marketplace.visualstudio.com/items?itemName=stkb.rewrap) uses `Alt+Q` too. With both, the key only runs Rewrap. To give it to this extension, run **Preferences: Open Keyboard Shortcuts (JSON)** and add:
+
+```json
+{ "key": "alt+q", "command": "commentwrap.wrapComment", "when": "editorTextFocus && !editorReadonly" }
+```
 
 ## The width
 

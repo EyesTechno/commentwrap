@@ -38,6 +38,7 @@ CONTENT_TYPES = {
 ASSETS = {
     "Microsoft.VisualStudio.Code.Manifest": "extension/package.json",
     "Microsoft.VisualStudio.Services.Content.Details": "extension/readme.md",
+    "Microsoft.VisualStudio.Services.Content.Changelog": "extension/changelog.md",
     "Microsoft.VisualStudio.Services.Content.License": "extension/LICENSE.txt",
     "Microsoft.VisualStudio.Services.Icons.Default": "extension/icon.png",
 }
@@ -84,10 +85,13 @@ def vsix_manifest(manifest):
         "Microsoft.VisualStudio.Services.Links.Support": manifest["bugs"]["url"],
         "Microsoft.VisualStudio.Services.Links.Learn": manifest["homepage"],
         "Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown": "true",
+        "Microsoft.VisualStudio.Services.Branding.Color": manifest["galleryBanner"]["color"],
+        "Microsoft.VisualStudio.Services.Branding.Theme": manifest["galleryBanner"]["theme"],
         "Microsoft.VisualStudio.Services.Content.Pricing": "Free",
     }
+    languages = [event.removeprefix("onLanguage:") for event in manifest["activationEvents"]]
     # Without the last one, the store does not offer it to the browser version of VS Code.
-    tags = ",".join([*manifest["keywords"], "keybindings", "__web_extension"])
+    tags = ",".join([*manifest["keywords"], "keybindings", *languages, "__web_extension"])
     property_lines = "\n".join(
         f"      <Property Id={quoteattr(name)} Value={quoteattr(value)} />" for name, value in properties.items()
     )
@@ -144,6 +148,7 @@ def write_build():
     for path, text in texts.items():
         path.write_text(text, encoding="utf-8", newline="\n")
     shutil.copy(HERE / "README.md", folder / "readme.md")
+    shutil.copy(HERE / "CHANGELOG.md", folder / "changelog.md")
     shutil.copy(HERE / "icon.png", folder)
     shutil.copy(ROOT / "LICENSE", folder / "LICENSE.txt")
     shutil.copy(ROOT / "page/commentwrap.wasm", folder)
