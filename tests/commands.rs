@@ -80,6 +80,12 @@ fn comments_for_other_programs_do_not_change() {
 }
 
 #[test]
+fn a_part_of_a_licence_does_not_change() {
+    assert_unchanged("go", "// Use of this source code is governed by the terms of the file LICENSE.\n");
+    assert_unchanged("python", "# By the authors\n\n# This program is free software: you can change it.\n");
+}
+
+#[test]
 fn text_inside_a_string_does_not_change() {
     assert_unchanged("python", "a = \"\"\"\n# This is text of the program, and not a comment.\n\"\"\"\n");
     assert_unchanged("shell", "cat <<END\n# This is text of the program, and not a comment.\nEND\n");
