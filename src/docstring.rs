@@ -287,8 +287,8 @@ fn entry_text(text: &str) -> Option<&str> {
     names.split(',').all(is_name).then_some(description.trim_start())
 }
 
-/// The indentation that the author gives to the second line of an argument, seen in the first one that
-/// has two.
+/// The indentation that the author gives to the second line of an argument, seen in the first one
+/// that has two.
 fn usual_field_indent(reader: &Reader) -> FieldIndent {
     let indent_of_second_line = |line: usize| {
         let Start::Field(name_length) = start(reader.lines[line].trim(), true) else { return None };

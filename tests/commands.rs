@@ -2,34 +2,8 @@
 
 mod common;
 
-use common::{assert_unchanged, command, run, wrapped};
+use common::{assert_unchanged, command, run, wrapped, Folder};
 use std::fs;
-use std::path::{Path, PathBuf};
-
-/// A folder of its own for each test, deleted at the end.
-struct Folder(PathBuf);
-
-impl Folder {
-    fn new(name: &str) -> Self {
-        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
-        Folder(path)
-    }
-
-    fn write(&self, name: &str, text: &str) -> PathBuf {
-        let path = self.0.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, text).unwrap();
-        path
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 #[test]
 fn a_long_line_becomes_several_with_the_same_mark() {
