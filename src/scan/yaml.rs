@@ -72,8 +72,8 @@ fn block_text_parent(content: &str) -> Option<usize> {
     let content = content.trim_end();
     let is_option = |character: char| character.is_ascii_digit() || character == '+' || character == '-';
     let before = content.trim_end_matches(is_option).strip_suffix(['|', '>'])?;
-    let owner = before.trim_end();
-    let is_value = before.len() > owner.len() && (owner.ends_with([':', '-']) || owner.contains(": !"));
+    let owner = without_properties(before);
+    let is_value = before.ends_with(' ') && (owner.ends_with([':', '-']) || owner.trim_start() == "?");
     if !is_value {
         return None;
     }
@@ -82,6 +82,15 @@ fn block_text_parent(content: &str) -> Option<usize> {
         column += 2 + item.len() - item.trim_start().len();
     }
     Some(column)
+}
+
+/// `script: ` in `script: !!str &name `: a value can have a type and a name before it.
+fn without_properties(text: &str) -> &str {
+    let text = text.trim_end();
+    match text.rsplit_once(' ') {
+        Some((before, last)) if last.starts_with(['!', '&']) => without_properties(before),
+        _ => text,
+    }
 }
 
 fn skip_block_text(cursor: &mut Cursor, parent: usize) {
@@ -117,6 +126,13 @@ mod tests {
         assert_eq!(found("run: | # one\n  # no\n\n  a\n# two\n"), ["# one", "# two"]);
         assert_eq!(found("- run: >-\n    # no\n  # yes\n"), ["# yes"]);
         assert_eq!(found("a: |\n  b\n{{- if c }}\n  # no\n"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_text_can_have_a_name_and_a_type_and_can_be_a_key() {
+        assert_eq!(found("a: &b |\n  # no\n# yes\n"), ["# yes"]);
+        assert_eq!(found("- !!str &b >-\n  # no\n# yes\n"), ["# yes"]);
+        assert_eq!(found("? |\n  # no\n: a # yes\n"), ["# yes"]);
     }
 
     #[test]
