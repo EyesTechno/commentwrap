@@ -33,6 +33,11 @@ pub fn parts(lines: &[&str]) -> Vec<Part> {
     found
 }
 
+/// The first part of a text that has no spaces at the start.
+pub fn first_part(text: &str) -> &str {
+    &text[..part_length(text)]
+}
+
 /// The bytes up to the first space that is not in code or in braces.
 fn part_length(text: &str) -> usize {
     let mut position = 0;
