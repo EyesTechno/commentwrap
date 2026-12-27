@@ -212,6 +212,29 @@ fn the_text_can_have_one_space_more() {
 }
 
 #[test]
+fn the_markers_of_kubernetes_keep_their_line() {
+    let input = "\
+// The number of pages that the server can have
+// +optional
+// +kubebuilder:validation:XValidation:rule=\"self > 1\"
+";
+    let output = "\
+// The number of pages that the server
+// can have
+// +optional
+// +kubebuilder:validation:XValidation:rule=\"self > 1\"
+";
+    assert_eq!(wrapped("go", input), output);
+}
+
+#[test]
+fn a_link_with_its_name_keeps_its_line() {
+    let input = "// The number of pages that the server can have.\n// Ref: https://example.org/pages\n";
+    let output = "// The number of pages that the server\n// can have.\n// Ref: https://example.org/pages\n";
+    assert_eq!(wrapped("go", input), output);
+}
+
+#[test]
 fn a_title_is_not_joined_with_the_line_before() {
     let input = "// Gives the first value that the caller wants\n// Example:\n//     get(name)\n";
     let output = "// Gives the first value that the caller\n// wants\n// Example:\n//     get(name)\n";

@@ -69,15 +69,13 @@ fn is_line_per_item(lines: &[&str]) -> bool {
 }
 
 /// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before
-/// it, the author wanted the break, and also after a `<br>`. With `fill`, that is only so when the two lines also look like two sentences without a full
-/// stop.
+/// it, the author wanted the break, and also after a `<br>` and before a title. With `fill`, that is
+/// only so when the two lines also look like two sentences without a full stop.
 fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
     let (before, next) = (lines[next - 1], lines[next]);
     let length_before = line_start + before.chars().count();
     let ends_in_break_tag = BREAK_TAGS.iter().any(|tag| before.ends_with(tag));
-    // `Example:`
-    let is_title = next.ends_with(':') && !next.contains(' ') && next.starts_with(char::is_uppercase);
-    if ends_in_break_tag || is_title || sentence::starts_in(next, before) {
+    if ends_in_break_tag || is_title(next) || sentence::starts_in(next, before) {
         return true;
     }
     // The line before is going to be cut, so its last words need the ones that come after.
@@ -88,6 +86,13 @@ fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width:
     let has_room = length_before + 1 + next_word.chars().count() <= author_width;
     let is_new_sentence = next_word.starts_with(char::is_uppercase) && before.ends_with(char::is_alphanumeric);
     has_room && (!limits.fill || is_new_sentence)
+}
+
+/// `Example:` or `Ref: https://example.org/page`
+fn is_title(line: &str) -> bool {
+    let (title, rest) = line.split_once(' ').unwrap_or((line, ""));
+    let is_link = rest.contains("://") && !rest.contains(' ');
+    title.starts_with(char::is_uppercase) && title.ends_with(':') && (rest.is_empty() || is_link)
 }
 
 /// Wraps lines that are one text. Without `fill`, only if it helps with a line that is too long.
