@@ -6,8 +6,9 @@
 const FIRST_WORDS: &[&str] = &[
     "A", "Add", "Adds", "After", "All", "Allow", "Allows", "Also", "Always", "An", "And", "Any", "Are", "As", "At",
     "Avoid", "Because", "Before", "Both", "But", "By", "Can", "Cannot", "Check", "Checks", "Create", "Creates",
-    "Do", "Does", "Don't", "Each", "Either", "Ensure", "Ensures", "Even", "Every", "Finally", "First", "For", "From",
-    "Get", "Gets", "Have", "Here", "How", "However", "If", "In", "Instead", "Is", "It", "It's", "Its", "Just", "Keep",
+    "Do", "Does", "Don't", "E.g.", "Each", "Either", "Ensure", "Ensures", "Even", "Every", "Finally", "First", "For",
+    "From", "Get", "Gets", "Have", "Here", "How", "However", "I.e.", "If", "In", "Instead", "Is", "It", "It's", "Its",
+    "Just", "Keep",
     "Let", "Let's", "Make", "Makes", "Maybe", "Might", "Most", "Must", "Need", "Needs", "Never", "No", "Not", "Note",
     "NOTE", "Now", "On", "Once", "One", "Only", "Or", "Otherwise", "Our", "Perhaps", "Please", "Remove", "Removes", "Return",
     "Returns", "Same", "See", "Set", "Sets", "She", "Should", "Similar", "Since", "Skip", "So", "Some", "Such",
@@ -18,9 +19,10 @@ const FIRST_WORDS: &[&str] = &[
 /// Words that no sentence ends with.
 #[rustfmt::skip]
 const JOINING_WORDS: &[&str] = &[
-    "a", "an", "and", "are", "as", "at", "be", "because", "but", "by", "can", "from", "has", "have", "if", "into",
-    "is", "its", "may", "must", "no", "of", "or", "our", "should", "than", "that", "the", "their", "these", "this",
-    "to", "was", "we", "were", "when", "where", "which", "will", "with", "would", "your",
+    "a", "an", "and", "are", "as", "at", "be", "because", "between", "but", "by", "can", "e.g.", "from", "has", "have",
+    "i.e.", "if", "into", "is", "its", "may", "must", "no", "of", "or", "our", "should", "than", "that", "the",
+    "their", "these", "this", "to", "using", "via", "was", "we", "were", "when", "where", "whether", "which", "will",
+    "with", "without", "would", "your",
 ];
 
 /// `...remove the record set` and then `Maybe it can be removed`, without a full stop.
@@ -39,8 +41,8 @@ pub fn goes_on_in(next: &str, before: &str) -> bool {
     is_middle || is_after_comma || ends_in_joining_word(before)
 }
 
-fn ends_in_joining_word(text: &str) -> bool {
-    text.split_whitespace().last().is_some_and(|word| JOINING_WORDS.contains(&word))
+pub fn ends_in_joining_word(text: &str) -> bool {
+    text.split_whitespace().last().is_some_and(|word| JOINING_WORDS.contains(&word.trim_start_matches('(')))
 }
 
 #[cfg(test)]

@@ -140,14 +140,19 @@ pub fn start(text: &str, has_entries: bool) -> Start {
         let is_text = shape::start(without_note(description)) == Start::Text;
         return if is_text { Start::Field(text.len() - description.len()) } else { Start::Fixed };
     }
-    let is_term = text.split_whitespace().nth(1).is_some_and(|word| TERM_MARKS.contains(&word));
-    if is_term || is_directive(text) || google_section(text).is_some() {
+    if has_own_mark(text) {
         return Start::Fixed;
     }
     match shape::start(text) {
         Start::Text if names_something(text) => Start::Label,
         start => start,
     }
+}
+
+/// What only a docstring has: a term, a directive, the title of a section or an example.
+pub fn has_own_mark(text: &str) -> bool {
+    let is_term = text.split_whitespace().nth(1).is_some_and(|word| TERM_MARKS.contains(&word));
+    is_term || is_directive(text) || google_section(text).is_some()
 }
 
 /// `` `name`: text ``, often one for each line.
