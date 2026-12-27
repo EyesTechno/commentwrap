@@ -176,6 +176,15 @@ fn the_rest_of_a_sentence_can_look_like_code() {
 }
 
 #[test]
+fn a_paragraph_that_would_change_again_does_not_stop_the_others() {
+    // The first one would have a line with only `tracking:`, which looks like the name of a setting.
+    let first = "// Reads all the values without any path tracking:\n// no page is made for each one.\n//\n";
+    let output = wrapped("go", &format!("{first}// Gives the first value that the caller wants.\n"));
+    assert_eq!(output, format!("{first}// Gives the first value that the caller\n// wants.\n"));
+    assert_eq!(wrapped("go", &output), output);
+}
+
+#[test]
 fn code_after_a_full_line_of_text_does_not_change() {
     let text = "# This is how you add the page of a user\n";
     assert_unchanged("python", &format!("{text}# pages[\"name\"] = page_of_the_user(user, name)\n"));
