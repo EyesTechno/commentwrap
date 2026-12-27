@@ -270,6 +270,14 @@ fn text_next_to_code_is_wrapped_and_the_code_is_not() {
 }
 
 #[test]
+fn the_stars_of_a_block_can_be_below_its_slash() {
+    assert_eq!(
+        wrapped("c", "/*\n* Gives the first value that the caller wants.\n*/\n"),
+        "/*\n* Gives the first value that the caller\n* wants.\n*/\n"
+    );
+}
+
+#[test]
 fn a_block_comment_without_stars_keeps_its_shape() {
     assert_eq!(
         wrapped("c", "  /* This is the text of a comment that is long,\n  and it goes on here. */\n  a();\n"),
