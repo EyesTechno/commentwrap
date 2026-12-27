@@ -71,7 +71,7 @@ Languages: C, C++, Go, Java, JavaScript, TypeScript, Rust, Python, shell, TOML a
 - The code, and any `#` or `//` inside a string, a template, a here-document or the text under `run: |` in YAML.
 - Comments for other programs: `eslint-disable`, `@ts-expect-error`, `noqa`, `//go:generate`, `shellcheck`, licences...
 - Code blocks, `@example`, tables, titles, drawings and code that somebody commented out.
-- Line breaks that you wanted. If the next word had room in the line and you did not put it there, the break stays.
+- Line breaks that you wanted. If the next word had room in the line and you did not put it there, the break stays, unless the line has to be cut and the sentence goes on.
 - The first line of a Python docstring, because unittest, pydoc and others read it alone, and its examples, tables, blocks with their own indentation and lines such as `name : type`.
 - `` `code with spaces` `` and `{@link Some thing}`, which are never cut in two.
 
@@ -79,22 +79,26 @@ After it wraps a comment it reads the result again. If the words or the paragrap
 
 ## How well it works
 
-Measured with twelve projects that were not looked at while writing it: acme.sh, Caddy, curl, Dokku, ESLint, the Grafana charts, LevelDB, Retrofit, Scrapy, tmux, Tokio and Vite. It changed 1,764 files.
+Measured with eleven projects that were not looked at while writing it: the Argo charts, bbolt, Celery, Gin, hyper, Jinja, JUnit, libuv, Oh My Zsh, scikit-image and Svelte. With 80 columns it changed 1,578 files.
 
 | | |
 | --- | --- |
-| Files where the code changed, according to other parsers | 0 of 1,749 |
-| Files where the words of the comments changed | 0 of 1,749 |
-| Documentation comments that Markdown shows in another way | 0 of 2,590 |
+| Files where the code changed, according to other parsers | 0 of 1,575 |
+| Files where the words of the comments changed | 0 of 1,575 |
+| Documentation comments that Markdown shows in another way | 0 of 2,067 |
+| Docstrings that changed in something more than white space | 0 of 166 |
 | Files that a second run changes | 0 |
-| Long lines of text that now fit | 11,333 of 12,604 (90 %) |
-| Changes with two sentences joined by mistake, in a sample read by hand | 3 of 143 |
+| Long lines of text in comments that now fit | 7,102 of 7,901 (90 %) |
+| Long lines in docstrings that now fit, without counting the first line | 283 of 498 (57 %) |
+| Changes that a person would not want, in a sample read by hand | 4 of 150 |
 
-The other 15 files are templates that the YAML parser cannot read. The three mistakes were lines without a full stop, such as `...remove the record set` and, below, `Maybe can be removed...`: the first was too long, and the second now follows it in the same line.
+The other three files are templates that the YAML parser cannot read. In two files of Java the parser took part of the comments for code, so their changes were checked line by line: only comments changed.
+
+The four changes were two lines that end too soon, a setting of YAML that somebody commented out with its own comment, and a legend that looks like a list. Two sentences without a full stop between them can also be joined by mistake, if the second does not start with a common word.
 
 ## What it does not do yet
 
-- Comments after code in the same line.
+- Comments after code in the same line. They could go to a line above, but in a list that line seems to be about all that comes after it, and after an `if` without braces it separates the two. In a sample of 60, some ten were worse than the long line.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
 
 ## Licence
