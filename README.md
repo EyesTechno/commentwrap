@@ -63,7 +63,7 @@ With [pre-commit](https://pre-commit.com), which installs Rust if you do not hav
 ```yaml
 repos:
   - repo: https://github.com/EyesTechno/commentwrap
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: commentwrap
 ```
@@ -72,12 +72,10 @@ pre-commit gives the name of each file, so the generated ones are not skipped: u
 
 ## In VS Code
 
-The extension in [`vscode/`](vscode) wraps the comment at the cursor (`Alt+Q`), those in the selection or the whole file, and also when saving if you want. It has the program inside, compiled to WebAssembly, so it needs nothing else. It is not in the store yet. To build it with Rust and Python, and install it:
+The extension in [`vscode/`](vscode) wraps the comment at the cursor (`Alt+Q`), those in the selection or the whole file, and also when saving if you want. It has the program inside, compiled to WebAssembly, so it needs nothing else. It is not in the store yet. Download [`commentwrap-vscode.vsix`](https://github.com/EyesTechno/commentwrap/releases/latest/download/commentwrap-vscode.vsix) and install it:
 
 ```bash
-rustup target add wasm32-unknown-unknown
-page/build.sh && python3 vscode/pack.py
-code --install-extension vscode/commentwrap-vscode.vsix
+code --install-extension commentwrap-vscode.vsix
 ```
 
 ## What it wraps
