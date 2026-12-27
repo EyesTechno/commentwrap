@@ -168,7 +168,7 @@ pub fn is_part_of_something_else(first: Start, next: &str, is_deeper: bool, is_s
 }
 
 fn starts_by_itself(text: &str) -> bool {
-    let is_field = text.starts_with(':') || field_description(text, true).is_some();
+    let is_field = text.starts_with(':') && !shape::is_role(text) || field_description(text, true).is_some();
     is_field || !matches!(start(text, true), Start::Text | Start::Fixed)
 }
 

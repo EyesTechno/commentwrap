@@ -59,7 +59,7 @@ pub fn can_start_line(text: &str) -> bool {
     let word = text.split_whitespace().next().unwrap_or("");
     let is_bullet = BULLETS.iter().any(|bullet| bullet.trim_end() == word) || matches!(word, "*/" | "—");
     let is_plain = !is_bullet
-        && !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end()))
+        && (is_role(word) || !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end())))
         && number_length(word) != Some(word.len())
         && !word.starts_with(['@', '*'])
         && !is_label(word);
@@ -67,7 +67,7 @@ pub fn can_start_line(text: &str) -> bool {
 }
 
 fn is_fixed(text: &str) -> bool {
-    FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
+    !is_role(text) && FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
         || DRAWING_MARKS.iter().any(|mark| text.contains(mark))
         || text.chars().any(is_drawing_or_wide)
         || !text.contains(char::is_alphabetic)
@@ -82,6 +82,12 @@ fn is_drawing_or_wide(character: char) -> bool {
     let is_arrow_in_text = matches!(character, '→' | '←' | '↔' | '≤' | '≥' | '≠' | '≈' | '∞' | '−');
     let is_drawing = (FIRST_BOX_CHARACTER..=LAST_BOX_CHARACTER).contains(&character);
     is_drawing && !is_arrow_in_text || (FIRST_WIDE_CHARACTER..=LAST_WIDE_CHARACTER).contains(&character)
+}
+
+/// `` :class:`Name` `` or `` :py:func:`name` ``, which Sphinx reads as a word of the text.
+pub fn is_role(text: &str) -> bool {
+    let Some((name, _)) = text.strip_prefix(':').and_then(|text| text.split_once(":`")) else { return false };
+    !name.is_empty() && name.chars().all(|character| character.is_ascii_alphabetic() || ":-+".contains(character))
 }
 
 /// `[name]: https://...`

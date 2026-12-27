@@ -27,6 +27,18 @@ fn text_is_wrapped_and_the_first_line_is_not() {
 }
 
 #[test]
+fn text_can_start_with_a_role_of_sphinx() {
+    assert_docstring(
+        "Short.\n\n    :class:`Page` reads the files of the folder.\n    ",
+        "Short.\n\n    :class:`Page` reads the files of the\n    folder.\n    ",
+    );
+    assert_docstring(
+        "Short.\n\n    It gives all the files and folders to\n    :class:`Page` in order.\n    ",
+        "Short.\n\n    It gives all the files and folders\n    to :class:`Page` in order.\n    ",
+    );
+}
+
+#[test]
 fn a_first_line_that_goes_on_in_the_next_one_is_wrapped() {
     assert_docstring(
         "Gives the first value that the caller\n    asked for.",
