@@ -88,7 +88,8 @@ fn line_block<'a>(source: &'a str, comment: &Comment, line_start: usize, languag
     })
 }
 
-/// `/* ... */` with a `*` at the start of each line, or in one line.
+/// `/* ... */` with a `*` at the start of each line, below the `*` or the `/` of the first one, or in
+/// one line.
 fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Option<Block<'a>> {
     let text = &source[comment.start..comment.end];
     let opening = opening_mark(text);
@@ -113,6 +114,12 @@ fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> O
         return Some(block);
     }
     block.lines.push(first);
+    let below_slash = format!("{indent}*");
+    // A `*/` alone does not say where the others go.
+    let has_other_stars = lines.clone().count() > 1;
+    if has_other_stars && lines.clone().all(|line| line.starts_with(&below_slash)) {
+        block.prefix = below_slash;
+    }
     for line in lines {
         // The end of the last line, `*/`, stays as a word of the text.
         block.lines.push(line.strip_prefix(block.prefix.as_str())?);
