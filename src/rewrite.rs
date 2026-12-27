@@ -122,11 +122,11 @@ fn rewrite_lines(block: &Block, limits: &Limits) -> (Vec<String>, usize) {
     if directive::is_licence(&block.lines) {
         return (original().collect(), 0);
     }
-    let pieces = prose::pieces(block);
+    let lengths: Vec<usize> = original().map(|line| wrap::columns(line.trim_end(), limits.tab_width)).collect();
+    let author_width = author_width(&lengths, limits.width);
+    let pieces = prose::pieces(block, &lengths, author_width);
     let paragraphs = pieces.iter().filter(|piece| matches!(piece, Piece::Paragraph(_))).count();
     let last_piece = pieces.len().saturating_sub(1);
-    let lengths: Vec<usize> = original().map(|line| wrap::columns(&line, limits.tab_width)).collect();
-    let author_width = author_width(&lengths, limits.width);
     let mut lines = Vec::new();
     for (position, piece) in pieces.into_iter().enumerate() {
         let closing = if position == last_piece { closing_in_line(block) } else { "" };

@@ -164,6 +164,26 @@ fn lines_that_start_with_code_in_braces_are_not_a_list() {
 }
 
 #[test]
+fn the_rest_of_a_sentence_can_look_like_code() {
+    assert_eq!(
+        wrapped("java", "/**\n * This class was made by org.example.pages.Reader\n * from the file Page.java.\n */\n"),
+        "/**\n * This class was made by\n * org.example.pages.Reader from the\n * file Page.java.\n */\n"
+    );
+    assert_eq!(
+        wrapped("go", "// It removes the headers of the page, like\n// \"Content-Type\", \"Accept\", and the date.\n"),
+        "// It removes the headers of the page,\n// like \"Content-Type\", \"Accept\", and\n// the date.\n"
+    );
+}
+
+#[test]
+fn code_after_a_full_line_of_text_does_not_change() {
+    let text = "# This is how you add the page of a user\n";
+    assert_unchanged("python", &format!("{text}# pages[\"name\"] = page_of_the_user(user, name)\n"));
+    assert_unchanged("shell", &format!("{text}# [.pages[].size | select(. != null)] | add > 1000\n"));
+    assert_unchanged("yaml", &format!("{text}# name: registry.example.com/team/page:latest\n"));
+}
+
+#[test]
 fn the_last_paragraph_of_a_block_is_text_with_any_words() {
     assert_eq!(
         wrapped("java", "/**\n * Ordered names, empty for pages without titles.\n */\n"),

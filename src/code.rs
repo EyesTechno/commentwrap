@@ -17,6 +17,8 @@ const SENTENCE_WORDS: &[&str] = &[
 const SENTENCE_ENDS: &[char] = &['.', ',', ':', ';', '!', '?', ')', '"', '\'', '”', '’'];
 const SENTENCE_STARTS: &[char] = &['(', '"', '\'', '“', '‘'];
 const MIN_PLAIN_WORDS_PERCENT: usize = 60;
+/// A sentence can end with one or two names, as in `(see b.c)`.
+const MIN_STATEMENT_WORDS: usize = 3;
 
 pub fn is_code(text: &str) -> bool {
     let is_sentence = text.ends_with(['.', '!', '?']) || has_sentence_word(text);
@@ -33,6 +35,25 @@ pub fn is_code(text: &str) -> bool {
     has_program_option(text) && !is_sentence || is_mostly_symbols(text)
 }
 
+/// Code that cannot be a part of the sentence of the line before. Others, such as `(a, b)` or
+/// `"name" [0]`, are often the end of one.
+pub fn is_statement(text: &str) -> bool {
+    if text.ends_with('{') {
+        return true;
+    }
+    let ends_like_code = text.ends_with(LINE_ENDS) && !is_sentence_before_mark(text);
+    let starts_like_code = LINE_STARTS.iter().any(|start| text.starts_with(start));
+    let has_many_symbols = text.split_whitespace().count() >= MIN_STATEMENT_WORDS && is_mostly_symbols(text);
+    let is_code = ends_like_code
+        || is_assignment(text) && !text.ends_with('.')
+        || is_setting(text)
+        || is_call(text)
+        || starts_like_code && !text.starts_with(SENTENCE_STARTS) && !text.starts_with('/')
+        || has_program_option(text)
+        || has_many_symbols && !text.contains("{@");
+    is_code && !has_sentence_word(text)
+}
+
 /// `text that goes on after a semicolon;` or `text with a {@link Name}`
 fn is_sentence_before_mark(text: &str) -> bool {
     let has_only_words = text.ends_with(';') && plain_words_percent(text) == 100;
@@ -43,10 +64,10 @@ pub fn has_sentence_word(text: &str) -> bool {
     text.split_whitespace().any(|word| SENTENCE_WORDS.contains(&word.trim_end_matches(SENTENCE_ENDS)))
 }
 
-/// `name = value`, `name="value"`
+/// `name = value`, `name="value"`, but not `` `name=value` in a sentence ``
 fn is_assignment(text: &str) -> bool {
     let mut words = text.split_whitespace();
-    if words.clone().next().is_some_and(|word| word.contains('=')) {
+    if words.clone().next().is_some_and(|word| word.contains('=') && !word.starts_with('`')) {
         return true;
     }
     let is_name = words.next().is_some_and(is_name);
@@ -132,6 +153,17 @@ mod tests {
         ];
         for line in lines {
             assert!(is_code(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn the_end_of_a_sentence_is_not_a_statement() {
+        let ends = ["org.example.Reader which", "(see `a.b[0]`)", "\"wide\" pages", "(like {@link Page#a(int)})."];
+        for line in ends {
+            assert!(!is_statement(line), "{line}");
+        }
+        for line in ["a[0] = first(b, c)", "if (a) {", "pages: 3", "[.pages[].size | add] | . > 10", "git add -A"] {
+            assert!(is_statement(line), "{line}");
         }
     }
 

@@ -3,7 +3,7 @@
 use crate::block::{indent_of, Block};
 use crate::docstring::FieldIndent;
 use crate::shape::{self, Start};
-use crate::{code, docstring};
+use crate::{code, docstring, sentence, words};
 
 /// How the text is written.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -55,6 +55,10 @@ const CODE_INDENT: usize = 4;
 
 pub struct Reader<'a> {
     pub lines: &'a [&'a str],
+    /// The columns of each line, with its prefix.
+    lengths: &'a [usize],
+    /// The longest line that the author wanted.
+    author_width: usize,
     pub at: usize,
     pub pieces: Vec<Piece<'a>>,
     /// The indentation of the text. More than this has a meaning.
@@ -67,9 +71,11 @@ pub struct Reader<'a> {
     has_item_before: bool,
 }
 
-pub fn pieces<'a>(block: &'a Block) -> Vec<Piece<'a>> {
+pub fn pieces<'a>(block: &'a Block, lengths: &'a [usize], author_width: usize) -> Vec<Piece<'a>> {
     let mut reader = Reader {
         lines: &block.lines,
+        lengths,
+        author_width,
         at: 0,
         pieces: Vec::new(),
         margin: &block.margin,
@@ -200,13 +206,25 @@ impl<'a> Reader<'a> {
                 Start::Item(_) | Start::Field(_) => is_deeper,
                 _ => is_deeper || is_same,
             };
-            let is_text = self.start_of(end) == Start::Text;
+            let is_text = self.start_of(end) == Start::Text || self.goes_on_at(end);
             if !is_text || !is_continuation || has_wanted_end(self.lines[end - 1]) {
                 break;
             }
             end += 1;
         }
         end
+    }
+
+    /// If this line, which looks like something else, is the rest of the sentence of the one before.
+    fn goes_on_at(&self, line: usize) -> bool {
+        let (before, text) = (self.lines[line - 1].trim(), self.lines[line].trim());
+        if text.is_empty() || self.is_docstring() && docstring::has_own_mark(text) {
+            return false;
+        }
+        let needed = self.lengths[line - 1] + 1 + words::first_part(text).chars().count();
+        let had_no_room = needed > self.author_width;
+        let is_statement = code::is_statement(text) && !sentence::ends_in_joining_word(before);
+        had_no_room && !is_statement && shape::can_go_on(text) && !before.ends_with([':', ';'])
     }
 
     /// `None` if it is not text after all.

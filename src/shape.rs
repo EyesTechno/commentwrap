@@ -78,17 +78,30 @@ pub fn can_start_line(text: &str) -> bool {
     is_plain && !directive::is_directive(text) && !is_link_address(text)
 }
 
+/// `true` if a line can be the rest of a sentence that had no more room in the line before. Then it
+/// can start with any word, also with one that would be code in a line of its own.
+pub fn can_go_on(text: &str) -> bool {
+    let is_one_word = !text.contains(' ');
+    let starts_in_sentence = is_role(text) || inline_tag_length(text) > 0;
+    let has_other_start = item_mark_length(text).is_some() || text.starts_with('@') || is_label(text);
+    !has_other_start && !has_fixed_mark(text, starts_in_sentence) && (is_one_word || text.contains(char::is_alphabetic))
+}
+
 fn is_fixed(text: &str) -> bool {
     let starts_in_sentence = is_role(text) || is_sentence_with_tag(text);
+    has_fixed_mark(text, starts_in_sentence) || !text.contains(char::is_alphabetic) || code::is_code(text)
+}
+
+/// A drawing, a table, a comment for a program or another thing that is not a sentence, whatever its
+/// words are.
+fn has_fixed_mark(text: &str, starts_in_sentence: bool) -> bool {
     !starts_in_sentence && FIXED_STARTS.iter().any(|mark| text.starts_with(mark))
         || DRAWING_MARKS.iter().any(|mark| text.contains(mark))
         || text.chars().any(is_drawing_or_wide)
-        || !text.contains(char::is_alphabetic)
         || is_link_address(text)
         || is_version(text)
         || text.ends_with(['\\', '|'])
         || directive::is_directive(text)
-        || code::is_code(text)
 }
 
 fn is_drawing_or_wide(character: char) -> bool {
