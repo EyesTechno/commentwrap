@@ -125,7 +125,9 @@ The four changes were two lines that end too soon, a setting of YAML that somebo
 
 ## What it does not do yet
 
-- Comments after code in the same line. They could go to a line above, but in a list that line seems to be about all that comes after it, and after an `if` without braces it separates the two. In a sample of 60, some ten were worse than the long line.
+- Comments after code in the same line, `x = 1; // like this`. There are two ways to do it, and both were tried:
+  - To go on in the next line, under the start of the comment. Black, Ruff, gofmt and Prettier, and rustfmt in a `struct`, then move that line to the indentation of the code, and the end of the sentence seems to be about what comes after it.
+  - To move the comment to a line above. In a list it then seems to be about all that comes after it, and before an `else` it is in the wrong block. In 1,023 of these lines, from 20 public projects, only 208 were alone enough to move them. Of 70 of those, read by hand, 4 were worse than the long line. One was the version after an action of GitHub, `uses: actions/checkout@3d3c42e # v7.0.1`, which Dependabot and Renovate read in that line. So an option would leave four of each five lines as they are, and could stop other programs without saying it.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
 
 ## Licence
