@@ -14,12 +14,17 @@ pub fn rewrite(source: &str, language: &Language, limits: &Limits) -> Result<Str
     let comments = scan::comments(source, language)?;
     for block in block::blocks(source, &comments, language) {
         let old = &source[block.start..block.end];
+        // Most comments fit, and this is much faster than reading their text.
+        let has_long_line = old.lines().any(|line| wrap::columns(line, limits.tab_width) > limits.width);
+        if !has_long_line && !limits.fill {
+            continue;
+        }
         let line_end = line_end_after(&source[block.start..]);
         let new = rewrite_block(&block, old, limits, line_end);
-        let has_changed = !new.lines().eq(old.lines());
+        let has_changed = !new.text.lines().eq(old.lines());
         if has_changed && is_safe(&block, &new, language, limits, line_end) {
             rewritten.push_str(&source[copied..block.start]);
-            rewritten.push_str(&new);
+            rewritten.push_str(&new.text);
             copied = block.end;
         }
     }
@@ -35,10 +40,18 @@ fn line_end_after(text: &str) -> &'static str {
     }
 }
 
-fn rewrite_block(block: &Block, old: &str, limits: &Limits, line_end: &str) -> String {
+/// The lines of a comment, and how many paragraphs were seen in it.
+#[derive(PartialEq)]
+struct Rewritten {
+    text: String,
+    paragraphs: usize,
+}
+
+fn rewrite_block(block: &Block, old: &str, limits: &Limits, line_end: &str) -> Rewritten {
     let lines = if block.is_one_line { split_one_line(block, limits) } else { Some(rewrite_lines(block, limits)) };
-    let closing_below = block.closing.trim_start_matches(closing_in_line(block));
-    lines.map_or(old.to_string(), |lines| lines.join(line_end) + closing_below)
+    let Some((lines, paragraphs)) = lines else { return Rewritten { text: old.to_string(), paragraphs: 0 } };
+    let closing_below = &block.closing[closing_in_line(block).len()..];
+    Rewritten { text: lines.join(line_end) + closing_below, paragraphs }
 }
 
 /// The part of the closing that is in the same line as the end of the text.
@@ -47,7 +60,7 @@ fn closing_in_line<'a>(block: &Block<'a>) -> &'a str {
 }
 
 /// Puts the marks of `/** text */` in their own lines, if it does not fit in one.
-fn split_one_line(block: &Block, limits: &Limits) -> Option<Vec<String>> {
+fn split_one_line(block: &Block, limits: &Limits) -> Option<(Vec<String>, usize)> {
     let line = format!("{}{} */", block.first_prefix, block.lines[0]);
     if wrap::columns(&line, limits.tab_width) <= limits.width {
         return None;
@@ -59,22 +72,23 @@ fn split_one_line(block: &Block, limits: &Limits) -> Option<Vec<String>> {
         margin: block.margin.clone(),
         ..*block
     };
-    let wrapped = rewrite_lines(&inside, limits);
+    let (wrapped, paragraphs) = rewrite_lines(&inside, limits);
     if wrapped.len() == 1 {
         return None;
     }
     let opening = block.first_prefix.clone();
     let closing = format!("{}/", block.prefix);
-    Some([vec![opening], wrapped, vec![closing]].concat())
+    Some(([vec![opening], wrapped, vec![closing]].concat(), paragraphs))
 }
 
-fn rewrite_lines(block: &Block, limits: &Limits) -> Vec<String> {
+fn rewrite_lines(block: &Block, limits: &Limits) -> (Vec<String>, usize) {
     let prefix_of = |line: usize| if line == 0 { &block.first_prefix } else { &block.prefix };
     let original = || block.lines.iter().enumerate().map(|(position, line)| format!("{}{line}", prefix_of(position)));
     if directive::is_licence(&block.lines) {
-        return original().collect();
+        return (original().collect(), 0);
     }
     let pieces = prose::pieces(block);
+    let paragraphs = pieces.iter().filter(|piece| matches!(piece, Piece::Paragraph(_))).count();
     let last_piece = pieces.len().saturating_sub(1);
     let lengths: Vec<usize> = original().map(|line| wrap::columns(&line, limits.tab_width)).collect();
     let author_width = author_width(&lengths, limits.width);
@@ -100,7 +114,7 @@ fn rewrite_lines(block: &Block, limits: &Limits) -> Vec<String> {
             }
         }
     }
-    lines
+    (lines, paragraphs)
 }
 
 /// The width that the author of the comment had in mind: its longest line. If only a few lines are
@@ -111,27 +125,16 @@ fn author_width(lengths: &[usize], width: usize) -> usize {
     usual.into_iter().max().unwrap_or(width)
 }
 
-/// What has to be the same in the old comment and in the new one.
-#[derive(PartialEq)]
-struct Reading {
-    words: Vec<String>,
-    paragraphs: usize,
-}
-
 /// The new comment has the same words and the same paragraphs, and it would not change again.
-fn is_safe(old: &Block, new: &str, language: &Language, limits: &Limits, line_end: &str) -> bool {
-    let Ok(comments) = scan::comments(new, language) else { return false };
-    let blocks = block::blocks(new, &comments, language);
+fn is_safe(old: &Block, new: &Rewritten, language: &Language, limits: &Limits, line_end: &str) -> bool {
+    let Ok(comments) = scan::comments(&new.text, language) else { return false };
+    let blocks = block::blocks(&new.text, &comments, language);
     let [block] = blocks.as_slice() else { return false };
-    reading(old) == reading(block) && rewrite_block(block, new, limits, line_end) == new
+    words(old).eq(words(block)) && rewrite_block(block, &new.text, limits, line_end) == *new
 }
 
-fn reading(block: &Block) -> Reading {
+fn words<'a>(block: &'a Block) -> impl Iterator<Item = &'a str> {
     let words = block.lines.iter().flat_map(|line| line.split_whitespace());
-    let pieces = prose::pieces(block);
-    Reading {
-        // The end of a comment is `*/` after a word, and `/` in its own line, after the ` *`.
-        words: words.filter(|word| !matches!(*word, "*/" | "/")).map(String::from).collect(),
-        paragraphs: pieces.iter().filter(|piece| matches!(piece, Piece::Paragraph(_))).count(),
-    }
+    // The end of a comment is `*/` after a word, and `/` in its own line, after the ` *`.
+    words.filter(|word| !matches!(*word, "*/" | "/"))
 }
