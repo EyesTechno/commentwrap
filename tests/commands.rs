@@ -66,6 +66,8 @@ fn code_tables_and_drawings_do_not_change() {
     assert_unchanged("js", "// const a = firstFunction(secondFunction(1, 2));\n");
     assert_unchanged("js", "/**\n * @example\n * call the function with the name and the page\n */\n");
     assert_unchanged("rust", "/// | the first column | the second column of it |\n");
+    assert_unchanged("rust", "/// Name | Text\n/// --- | ---\n/// width | the longest line that it can have\n");
+    assert_unchanged("go", "// name | text of it\n// width | the longest line that it can have\n");
     assert_unchanged("go", "// client ---> the server of the page ---> database\n");
     assert_unchanged("yaml", "# image: registry.example.com/team/project/image:latest\n");
 }

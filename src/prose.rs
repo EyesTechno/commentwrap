@@ -36,6 +36,8 @@ pub struct Paragraph<'a> {
 
 const BLOCK_CODE_TAGS: &[&str] = &["@example", "@code", "\\code", "@verbatim", "@startuml", "@dot", "@snippet"];
 const OUTPUT_TITLES: &[&str] = &["output:", "unordered output:"];
+/// Between the columns of a table that has no bars at its sides.
+const COLUMN_MARK: &str = " | ";
 const TAG_INDENT: usize = 2;
 /// Markdown reads a line with these spaces as code.
 const CODE_INDENT: usize = 4;
@@ -196,7 +198,9 @@ impl<'a> Reader<'a> {
         let is_sentence = lines.iter().any(|line| code::has_sentence_word(line));
         // `Title` and then `-----`
         let is_title = is_underline(line_after);
-        if is_title || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
+        let is_table = is_table_rule(line_before) || is_table_rule(line_after) || lines.len() > 1;
+        let is_row = is_table && lines.iter().all(|line| line.contains(COLUMN_MARK));
+        if is_title || is_row || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
             return None;
         }
         let first_indent = indent_of(lines[0]);
@@ -245,6 +249,11 @@ fn starts_program_output(text: &str) -> bool {
 /// cannot be joined with its other half.
 fn has_wanted_end(line: &str) -> bool {
     line.ends_with("  ") || line.trim_end().ends_with('-')
+}
+
+/// `--- | :---:`, below the titles of a table.
+fn is_table_rule(text: &str) -> bool {
+    text.contains('|') && text.contains('-') && text.bytes().all(|byte| b"|-: ".contains(&byte))
 }
 
 fn is_underline(text: &str) -> bool {
