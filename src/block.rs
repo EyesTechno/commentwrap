@@ -54,12 +54,14 @@ pub fn blocks<'a>(source: &'a str, comments: &[Comment], language: &Language) ->
     found
 }
 
-/// The start of the line, if the comment has nothing before it and nothing after it.
+/// The start of the line, if the comment has nothing before it and nothing after it. It does not read
+/// the rest of the line, because a file of only one line can have thousands of comments.
 fn start_of_whole_line(source: &str, comment: &Comment) -> Option<usize> {
-    let line_start = source[..comment.start].rfind('\n').map_or(0, |position| position + 1);
-    let after = source[comment.end..].lines().next().unwrap_or("");
-    let is_alone = source[line_start..comment.start].trim().is_empty() && after.trim().is_empty();
-    is_alone.then_some(line_start)
+    let is_space = |character: char| character.is_whitespace() && character != '\n';
+    let before = source[..comment.start].trim_end_matches(is_space);
+    let after = source[comment.end..].trim_start_matches(is_space);
+    let is_alone = (before.is_empty() || before.ends_with('\n')) && (after.is_empty() || after.starts_with('\n'));
+    is_alone.then_some(before.len())
 }
 
 fn continues(source: &str, last: &Block, next: &Block) -> bool {
