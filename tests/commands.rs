@@ -71,6 +71,18 @@ fn code_tables_and_drawings_do_not_change() {
 }
 
 #[test]
+fn formulas_and_drawings_of_doxygen_do_not_change() {
+    assert_unchanged("c", "/**\n * @f[\n *   \\sum a + the width of all the pages of it\n * @f]\n */\n");
+    assert_unchanged("cpp", "/// \\dot\n/// digraph { the_first_page -> the_second_page }\n/// \\enddot\n");
+    assert_unchanged("c", "/**\n * \\verbatim\n * @this is what the program says at the end\n * \\endverbatim\n */\n");
+    // The text after the block is text again.
+    assert_eq!(
+        wrapped("cpp", "/// \\code{.cpp}\n/// a();\n/// \\endcode\n/// Gives the first value that the caller wants.\n"),
+        "/// \\code{.cpp}\n/// a();\n/// \\endcode\n/// Gives the first value that the\n/// caller wants.\n"
+    );
+}
+
+#[test]
 fn comments_for_other_programs_do_not_change() {
     assert_unchanged("ts", "// eslint-disable-next-line no-console, no-alert, no-eval\n");
     assert_unchanged("python", "# noqa: E501 because this line is really too long\n");
