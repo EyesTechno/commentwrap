@@ -23,11 +23,19 @@ const PYTHON_COMMENT_MARK: &str = "  # ";
 const LIST_STARTS: &[&str] = &["['", "[\"", "[{", "[ ", "[["];
 /// What only a text inside code has: the values of a shell or Python, and the end of a line in C.
 const VALUES_IN_TEXT: &[&str] = &["\"$(", " f\"", "(f\"", " f'", "(f'", "\\n\""];
+/// What a sentence has only between backticks.
+const CODE_MARKS: &[&str] = &[" := ", " || ", "]; then ", " >&2"];
+/// A text that goes on in the next line of the code.
+const JOINED_TEXT_ENDS: &[&str] = &["\" +", "' +"];
 /// The columns of a line of data, as in `a|b|c`.
 const MIN_BARS: usize = 2;
 
 pub fn is_code(text: &str) -> bool {
     is_declaration(text)
+        || is_assigned_call(text)
+        || text.starts_with('}')
+        || JOINED_TEXT_ENDS.iter().any(|end| text.ends_with(end))
+        || !text.contains('`') && CODE_MARKS.iter().any(|mark| text.contains(mark))
         || has_code_before_comment(text)
         || is_open_call(text)
         || is_command_with_text(text)
@@ -41,6 +49,13 @@ fn is_declaration(text: &str) -> bool {
     let mut words = text.split_whitespace();
     words.next().is_some_and(|first| DECLARATIONS.contains(&first))
         && words.take(MAX_DECLARATION_WORDS).any(|word| word == "=")
+}
+
+/// `List<String> names = read("the text`
+fn is_assigned_call(text: &str) -> bool {
+    let Some((name, value)) = text.split_once(" = ") else { return false };
+    let is_call_with_text = value.split(' ').next().is_some_and(|call| call.contains("(\""));
+    is_call_with_text && name.split(' ').count() < MAX_DECLARATION_WORDS
 }
 
 /// `save(a);  // text`
@@ -115,6 +130,12 @@ mod tests {
             "echo \"the page is not in the list\"",
             "write(f\"the page {name} is not in the list\") or stop()",
             "A-1|first|the first of the pages",
+            "List<String> names = read(\"names\", \"The names of the pages\")",
+            "first, last, err := read(pages, \"the names of the pages\", name)",
+            "}, 2*time.Minute, \"the page was not ready to be read\")",
+            "\"the first of the pages that are in the list, or \" +",
+            "if [ -z \"$name\" ]; then fail \"the page is not in the list\"; fi",
+            "find_page \"$name\" > /dev/null || fail \"the page is not in the list\"",
         ];
         for line in lines {
             assert!(is_code(line), "{line}");
@@ -131,6 +152,9 @@ mod tests {
             "return the page when it is new",
             "see https://example.org/a # b",
             "a|b is one of the two",
+            "The first call of the program is name = read(\"names\") and then the others",
+            "It is the same as `name := read()` in the first page",
+            "Waits until the page is ready; then reads it",
         ];
         for line in lines {
             assert!(!is_code(line), "{line}");
