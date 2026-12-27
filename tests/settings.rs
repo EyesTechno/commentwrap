@@ -41,6 +41,14 @@ fn an_option_wins_over_editorconfig() {
 }
 
 #[test]
+fn an_option_can_have_its_value_after_an_equals_sign() {
+    let folder = Folder::new("equals_sign");
+    let file = folder.write("width=1.go", LONG);
+    wrap(&["--width=40", "--tab-width=8"], &file);
+    assert_eq!(read(&file), WRAPPED_AT_40);
+}
+
+#[test]
 fn a_tab_has_the_columns_of_editorconfig() {
     let folder = Folder::new("editorconfig_tab");
     folder.write(".editorconfig", "root = true\n[*]\nindent_size = 8\nmax_line_length = 52\n");
