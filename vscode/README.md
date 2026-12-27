@@ -42,4 +42,8 @@ For a setting in only one language:
 "[python]": { "commentwrap.width": 72 }
 ```
 
+VS Code gives an extension little time when it saves a file. One with 40,000 lines of comments can need more: then it is saved without wrapping and the status bar says so, but **Wrap All Comments in File** still works.
+
+If another formatter also works when saving, VS Code can call it after this extension. If it moves a comment to the right, and then the line is too long, the next save wraps it.
+
 The same program works [in the terminal and in CI](https://github.com/EyesTechno/commentwrap), and [in a web page](https://eyestechno.github.io/commentwrap/).
