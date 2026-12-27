@@ -9,6 +9,9 @@ pub struct Part {
     pub space: String,
 }
 
+/// The wide one and the narrow one, as in `10 km`.
+const NO_BREAK_SPACES: &[char] = &['\u{A0}', '\u{202F}'];
+
 /// A part is a word, `code with spaces` or a `{@link Some thing}`. A word that would mean something
 /// else at the start of a line, such as `-` or `@param`, goes with the one before it.
 pub fn parts(lines: &[&str]) -> Vec<Part> {
@@ -35,7 +38,7 @@ pub fn parts(lines: &[&str]) -> Vec<Part> {
 fn part_length(text: &str) -> usize {
     let mut position = 0;
     while let Some(character) = text[position..].chars().next() {
-        if character.is_whitespace() {
+        if character.is_whitespace() && !NO_BREAK_SPACES.contains(&character) {
             return position;
         }
         position += match character {
@@ -80,6 +83,11 @@ mod tests {
         assert_eq!(texts("a `b c`, d"), ["a", "`b c`,", "d"]);
         assert_eq!(texts("see {@link A b} now"), ["see", "{@link A b}", "now"]);
         assert_eq!(texts("a ` b c"), ["a", "`", "b", "c"]);
+    }
+
+    #[test]
+    fn a_no_break_space_is_inside_a_part() {
+        assert_eq!(texts("after 10\u{A0}km or 5\u{202F}%"), ["after", "10\u{A0}km", "or", "5\u{202F}%"]);
     }
 
     #[test]
