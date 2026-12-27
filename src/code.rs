@@ -42,7 +42,7 @@ pub fn is_statement(text: &str) -> bool {
         return true;
     }
     let ends_like_code = text.ends_with(LINE_ENDS) && !is_sentence_before_mark(text);
-    let starts_like_code = LINE_STARTS.iter().any(|start| text.starts_with(start));
+    let starts_like_code = !text.starts_with("{@") && LINE_STARTS.iter().any(|start| text.starts_with(start));
     let has_many_symbols = text.split_whitespace().count() >= MIN_STATEMENT_WORDS && is_mostly_symbols(text);
     let is_code = ends_like_code
         || is_assignment(text) && !text.ends_with('.')
@@ -158,7 +158,13 @@ mod tests {
 
     #[test]
     fn the_end_of_a_sentence_is_not_a_statement() {
-        let ends = ["org.example.Reader which", "(see `a.b[0]`)", "\"wide\" pages", "(like {@link Page#a(int)})."];
+        let ends = [
+            "org.example.Reader which",
+            "(see `a.b[0]`)",
+            "\"wide\" pages",
+            "(like {@link Page#a(int)}).",
+            "{@link Page}.<br>",
+        ];
         for line in ends {
             assert!(!is_statement(line), "{line}");
         }

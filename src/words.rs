@@ -11,6 +11,7 @@ pub struct Part {
 
 /// The wide one and the narrow one, as in `10 km`.
 const NO_BREAK_SPACES: &[char] = &['\u{A0}', '\u{202F}'];
+const END_OF_CODE: &str = "</code>";
 
 /// A part is a word, `code with spaces`, a `{@link Some thing}` or the `{some | type}` of a tag. A
 /// word that would mean something else at the start of a line, such as `-` or `@param`, goes with
@@ -52,11 +53,17 @@ fn part_length(text: &str) -> usize {
         position += match character {
             '`' => code_length(&text[position..]),
             '{' if text[position..].starts_with("{@") => braces_length(&text[position..]),
-            '<' => shape::inline_tag_length(&text[position..]).max(1),
+            '<' => tag_length(&text[position..]).max(1),
             _ => character.len_utf8(),
         };
     }
     position
+}
+
+/// `<code>a b</code>`, or only the tag if it is another one.
+fn tag_length(text: &str) -> usize {
+    let end_of_code = text.strip_prefix("<code>").and_then(|code| code.find(END_OF_CODE));
+    end_of_code.map_or(shape::inline_tag_length(text), |end| "<code>".len() + end + END_OF_CODE.len())
 }
 
 /// `` `a b` `` or ``` ``a ` b`` ```. If it has no end, only the marks.
@@ -109,7 +116,8 @@ mod tests {
     #[test]
     fn a_tag_is_not_cut() {
         assert_eq!(texts("or <see cref=\"A\"/> if so"), ["or", "<see cref=\"A\"/>", "if", "so"]);
-        assert_eq!(texts("the <a href=\"b\">c d</a>"), ["the <a href=\"b\">c", "d</a>"]);
+        assert_eq!(texts("the <a href=\"b\">c d</a>"), ["the", "<a href=\"b\">c", "d</a>"]);
+        assert_eq!(texts("as <code>a(b, c)</code>, d"), ["as", "<code>a(b, c)</code>,", "d"]);
         assert_eq!(texts("if a <b and c> d"), ["if", "a <b", "and", "c>", "d"]);
     }
 

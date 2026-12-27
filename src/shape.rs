@@ -70,8 +70,9 @@ fn text_of_xml(text: &str) -> Option<&str> {
 pub fn can_start_line(text: &str) -> bool {
     let word = text.split_whitespace().next().unwrap_or("");
     let is_bullet = BULLETS.iter().any(|bullet| bullet.trim_end() == word) || matches!(word, "*/" | "—");
+    let starts_in_sentence = is_role(word) || inline_tag_length(text) > 0;
     let is_plain = !is_bullet
-        && (is_role(word) || is_reference(text) || !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end())))
+        && (starts_in_sentence || !FIXED_STARTS.iter().any(|mark| word.starts_with(mark.trim_end())))
         && number_length(word) != Some(word.len())
         && !word.starts_with(['@', '*'])
         && !is_label(word);

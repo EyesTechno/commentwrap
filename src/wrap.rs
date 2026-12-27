@@ -20,6 +20,8 @@ pub struct Margins<'a> {
     pub closing: &'a str,
 }
 
+const BREAK_TAGS: &[&str] = &["<br>", "<br/>", "<br />"];
+
 /// The columns that a line takes.
 pub fn columns(line: &str, tab_width: usize) -> usize {
     line.chars().fold(0, |column, character| match character {
@@ -66,13 +68,14 @@ fn is_line_per_item(lines: &[&str]) -> bool {
     lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
 }
 
-/// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before it, the author wanted the break.
-/// With `fill`, that is only so when the two lines also look like two sentences without a full
+/// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before
+/// it, the author wanted the break, and also after a `<br>`. With `fill`, that is only so when the two lines also look like two sentences without a full
 /// stop.
 fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
     let (before, next) = (lines[next - 1], lines[next]);
     let length_before = line_start + before.chars().count();
-    if sentence::starts_in(next, before) {
+    let ends_in_break_tag = BREAK_TAGS.iter().any(|tag| before.ends_with(tag));
+    if ends_in_break_tag || sentence::starts_in(next, before) {
         return true;
     }
     // The line before is going to be cut, so its last words need the ones that come after.
