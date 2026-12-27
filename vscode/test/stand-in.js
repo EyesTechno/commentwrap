@@ -152,6 +152,8 @@ function startVsCode({ files = {}, settings = {} } = {}) {
       fs: { readFile },
       getConfiguration,
       onWillSaveTextDocument: (listener) => saveListeners.push(listener),
+      // It tells nothing: what comes after a save is tried in the real VS Code.
+      onDidChangeTextDocument: () => ({ dispose() {} }),
     },
     window,
   };

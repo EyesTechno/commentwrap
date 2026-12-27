@@ -14,6 +14,10 @@ const undo = () => vscode.commands.executeCommand("undo");
 const save = () => vscode.commands.executeCommand("workbench.action.files.save");
 
 const projectFolder = vscode.workspace.workspaceFolders[0].uri;
+
+/** Only for a test that waits for something that never comes. */
+const LONGEST_WAIT = 60_000;
+
 let filesMade = 0;
 let settingsToRemove = [];
 
@@ -88,6 +92,14 @@ const tests = {
     equal(editor.document.getText(), `${WRAPPED_AT_40}int a;\n`);
     equal(await read(editor.document.uri), `${WRAPPED_AT_40}int a;\n`);
     equal(editor.document.isDirty, false);
+  },
+
+  async "a cursor at the end of a word stays there when saving"() {
+    const editor = await openToSave(LONG);
+    putCursors(editor, [0, 40], [0, 41]);
+    const areCursorsBack = nextCursors(editor, ["0:40", "1:3"]);
+    await save();
+    await areCursorsBack;
   },
 
   // VS Code calls this extension before the formatter, so the first time it does not know the new indentation.
@@ -189,16 +201,34 @@ function nextChange(document) {
   });
 }
 
+/** After a save, VS Code moves the cursors first, and the extension puts them back later. */
+function nextCursors(editor, places) {
+  return new Promise((resolve) => {
+    const listener = vscode.window.onDidChangeTextEditorSelection((event) => {
+      if (event.textEditor === editor && String(placesOf(editor)) === String(places)) {
+        listener.dispose();
+        resolve();
+      }
+    });
+  });
+}
+
 function equal(actual, expected) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`expected ${JSON.stringify(expected)}, and it is ${JSON.stringify(actual)}`);
   }
 }
 
+function failAfter(milliseconds) {
+  return new Promise((_, reject) => {
+    setTimeout(() => reject(new Error("it did not end")), milliseconds);
+  });
+}
+
 async function runTest(name, test, window) {
   await changeSetting("commentwrap.width", 40);
   try {
-    await test(window);
+    await Promise.race([test(window), failAfter(LONGEST_WAIT)]);
     console.log(`ok: ${name}`);
     return true;
   } catch (error) {
