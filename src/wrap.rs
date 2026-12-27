@@ -11,10 +11,12 @@ pub struct Limits {
     pub fill: bool,
 }
 
-/// What comes before the text of a paragraph, in its first line and in the others.
-pub struct Margins {
+/// What comes before the text of a paragraph, in its first line and in the others, and after it in
+/// the last one.
+pub struct Margins<'a> {
     pub first: String,
     pub others: String,
+    pub closing: &'a str,
 }
 
 /// The columns that a line takes.
@@ -36,14 +38,15 @@ pub fn wrap(paragraph: &Paragraph, margins: &Margins, author_width: usize, limit
             is_wanted_break(&texts, end, line_start, author_width, limits.fill)
         };
         if is_end_of_run {
-            wrapped.extend(wrap_run(&paragraph.lines[start..end], margins, start, limits));
+            let closing = if end == texts.len() { margins.closing } else { "" };
+            wrapped.extend(wrap_run(&paragraph.lines[start..end], margins, start, closing, limits));
             start = end;
         }
     }
     wrapped
 }
 
-fn margin_of(margins: &Margins, line: usize) -> &str {
+fn margin_of<'a>(margins: &'a Margins, line: usize) -> &'a str {
     if line == 0 {
         &margins.first
     } else {
@@ -73,14 +76,21 @@ fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width:
 }
 
 /// Wraps lines that are one text. Without `fill`, only if it helps with a line that is too long.
-fn wrap_run(lines: &[&str], margins: &Margins, first_line: usize, limits: &Limits) -> Vec<String> {
-    let as_they_are: Vec<String> = lines
+fn wrap_run(lines: &[&str], margins: &Margins, first_line: usize, closing: &str, limits: &Limits) -> Vec<String> {
+    let mut as_they_are: Vec<String> = lines
         .iter()
         .enumerate()
         .map(|(position, line)| format!("{}{}", margin_of(margins, first_line + position), line.trim_start()))
         .collect();
+    if let Some(last) = as_they_are.last_mut() {
+        last.push_str(closing);
+    }
     let texts: Vec<&str> = lines.iter().map(|line| line.trim()).collect();
-    let filled = fill(&words::parts(&texts), margins, first_line, limits);
+    let mut parts = words::parts(&texts);
+    if let Some(last) = parts.last_mut() {
+        last.text.push_str(closing);
+    }
+    let filled = fill(&parts, margins, first_line, limits);
     let count_long =
         |lines: &[String]| lines.iter().filter(|line| columns(line, limits.tab_width) > limits.width).count();
     if limits.fill || count_long(&filled) < count_long(&as_they_are) {

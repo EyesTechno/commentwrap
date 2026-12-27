@@ -1,7 +1,20 @@
 //! Reads the text of a comment: which lines are a paragraph, and which have to stay as they are.
 
-use crate::code;
+use crate::docstring::FieldIndent;
 use crate::shape::{self, Start};
+use crate::{code, docstring};
+
+/// How the text is written.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Markup {
+    Plain,
+    /// `@param` has a meaning here.
+    Tags,
+    /// The text of a Python string. If it is not raw, `\` has a meaning.
+    Docstring {
+        is_raw: bool,
+    },
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Piece<'a> {
@@ -25,16 +38,33 @@ const TAG_INDENT: usize = 2;
 /// Markdown reads a line with these spaces as code.
 const CODE_INDENT: usize = 4;
 
-struct Reader<'a> {
-    lines: &'a [&'a str],
-    has_tags: bool,
-    at: usize,
-    pieces: Vec<Piece<'a>>,
+pub struct Reader<'a> {
+    pub lines: &'a [&'a str],
+    pub at: usize,
+    pub pieces: Vec<Piece<'a>>,
+    /// The indentation of the text. More than this has a meaning.
+    pub margin: &'a str,
+    /// In a docstring, this part has `name: text` for each argument.
+    pub has_entries: bool,
+    pub field_indent: FieldIndent,
+    markup: Markup,
     has_item_before: bool,
 }
 
-pub fn pieces<'a>(lines: &'a [&'a str], has_tags: bool) -> Vec<Piece<'a>> {
-    let mut reader = Reader { lines, has_tags, at: 0, pieces: Vec::new(), has_item_before: false };
+pub fn pieces<'a>(lines: &'a [&'a str], margin: &'a str, markup: Markup) -> Vec<Piece<'a>> {
+    let mut reader = Reader {
+        lines,
+        at: 0,
+        pieces: Vec::new(),
+        margin,
+        has_entries: false,
+        field_indent: FieldIndent::Spaces(0),
+        markup,
+        has_item_before: false,
+    };
+    if reader.is_docstring() {
+        return docstring::pieces(reader, margin);
+    }
     while reader.at < lines.len() {
         reader.read_piece();
     }
@@ -42,21 +72,20 @@ pub fn pieces<'a>(lines: &'a [&'a str], has_tags: bool) -> Vec<Piece<'a>> {
 }
 
 impl<'a> Reader<'a> {
-    fn read_piece(&mut self) {
-        let line = self.lines[self.at];
-        let text = line.trim();
+    pub fn read_piece(&mut self) {
+        let text = self.lines[self.at].trim();
         if let Some(end) = self.end_of_code(text) {
             self.keep_until(end);
             return;
         }
-        if !self.is_text_line(line) {
+        if !self.is_text_line(self.at) {
             self.keep_until(self.at + 1);
             return;
         }
         let end = self.end_of_paragraph();
         match self.paragraph(end) {
             Some(paragraph) => {
-                self.has_item_before |= matches!(shape::start(text), Start::Item(_));
+                self.has_item_before |= matches!(self.start_of(self.at), Start::Item(_));
                 self.pieces.push(Piece::Paragraph(paragraph));
                 self.at = end;
             }
@@ -64,9 +93,33 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn keep_until(&mut self, end: usize) {
-        self.pieces.push(Piece::Fixed(self.lines[self.at..end].to_vec()));
-        self.at = end;
+    pub fn keep_until(&mut self, end: usize) {
+        if end > self.at {
+            self.pieces.push(Piece::Fixed(self.lines[self.at..end].to_vec()));
+            self.at = end;
+        }
+    }
+
+    fn is_docstring(&self) -> bool {
+        matches!(self.markup, Markup::Docstring { .. })
+    }
+
+    /// The first line of a docstring comes after its quotes, and counts as one with the margin.
+    pub fn indent_at(&self, line: usize) -> &'a str {
+        if line == 0 && self.is_docstring() {
+            self.margin
+        } else {
+            indent_of(self.lines[line])
+        }
+    }
+
+    fn start_of(&self, line: usize) -> Start {
+        let text = self.lines[line].trim();
+        if self.is_docstring() {
+            docstring::start(text, self.has_entries)
+        } else {
+            shape::start(text)
+        }
     }
 
     /// If a piece of code starts here, the line after it: ` ``` `, `<pre>` or `@example`.
@@ -83,42 +136,42 @@ impl<'a> Reader<'a> {
         if text.contains("<pre") && !text.contains("</pre>") {
             return Some(find_end(&|line| line.contains("</pre>")).map_or(self.lines.len(), |end| end + 1));
         }
-        if self.has_tags && BLOCK_CODE_TAGS.iter().any(|tag| text.starts_with(tag)) {
+        if self.markup == Markup::Tags && BLOCK_CODE_TAGS.iter().any(|tag| text.starts_with(tag)) {
             return Some(find_end(&|line| line.starts_with('@')).unwrap_or(self.lines.len()));
         }
         None
     }
 
-    fn is_text_line(&self, line: &str) -> bool {
-        let text = line.trim();
+    fn is_text_line(&self, line: usize) -> bool {
+        let indent = self.indent_at(line);
         // `//text` without a space is code that somebody commented out.
-        if text.is_empty() || !line.starts_with(' ') {
+        if self.lines[line].trim().is_empty() || !indent.starts_with(self.margin) {
             return false;
         }
-        let extra_indent = indent_of(line).len() - 1;
-        match shape::start(text) {
+        let extra_indent = indent.len() - self.margin.len();
+        match self.start_of(line) {
             Start::Fixed => false,
-            Start::Item(_) => extra_indent < CODE_INDENT || self.has_item_before,
-            Start::Tag => self.has_tags && extra_indent == 0,
-            Start::Label | Start::Html | Start::Text => extra_indent == 0,
+            Start::Item(_) => extra_indent < CODE_INDENT || self.has_item_before || self.is_docstring(),
+            Start::Tag => self.markup == Markup::Tags && extra_indent == 0,
+            Start::Field(_) | Start::Label | Start::Html | Start::Text => extra_indent == 0,
         }
     }
 
     /// The line after the last one that continues the text of this one.
     fn end_of_paragraph(&self) -> usize {
-        let first = self.lines[self.at];
-        let first_start = shape::start(first.trim());
+        let first_indent = self.indent_at(self.at);
+        let first_start = self.start_of(self.at);
         let mut end = self.at + 1;
-        while let Some(line) = self.lines.get(end) {
-            let is_deeper = indent_of(line).len() > indent_of(first).len();
-            let is_same = indent_of(line) == indent_of(first);
+        while end < self.lines.len() {
+            let is_deeper = self.indent_at(end).len() > first_indent.len();
+            let is_same = self.indent_at(end) == first_indent;
             let is_continuation = match first_start {
                 Start::Text => is_same,
                 // Text at the margin after an item is a new paragraph for who reads it.
-                Start::Item(_) => is_deeper,
+                Start::Item(_) | Start::Field(_) => is_deeper,
                 _ => is_deeper || is_same,
             };
-            let is_text = shape::start(line.trim()) == Start::Text;
+            let is_text = self.start_of(end) == Start::Text;
             if !is_text || !is_continuation || has_wanted_end(self.lines[end - 1]) {
                 break;
             }
@@ -136,26 +189,43 @@ impl<'a> Reader<'a> {
         let is_sentence = lines.iter().any(|line| code::has_sentence_word(line));
         // `Title` and then `-----`
         let is_title = is_underline(line_after);
-        if is_title || touches_code && !is_sentence {
+        if is_title || touches_code && !is_sentence || self.is_unclear_in_docstring(end) {
             return None;
         }
         let first_indent = indent_of(lines[0]);
         let indent = match lines.get(1) {
             Some(second) => indent_of(second).to_string(),
-            None => format!("{first_indent}{}", " ".repeat(hanging_indent(lines[0].trim()))),
+            None => format!("{}{}", self.indent_at(self.at), " ".repeat(self.hanging_indent())),
         };
         if lines[1..].iter().any(|line| indent_of(line) != indent) {
             return None;
         }
         Some(Paragraph { lines, first_indent: first_indent.to_string(), indent })
     }
-}
 
-fn hanging_indent(text: &str) -> usize {
-    match shape::start(text) {
-        Start::Item(length) => length,
-        Start::Tag => TAG_INDENT,
-        _ => 0,
+    fn is_unclear_in_docstring(&self, end: usize) -> bool {
+        let Markup::Docstring { is_raw } = self.markup else { return false };
+        let has_escape = !is_raw && self.lines[self.at..end].iter().any(|line| line.contains('\\'));
+        let has_text_after = self.lines.get(end).is_some_and(|line| !line.trim().is_empty());
+        let is_part = has_text_after && {
+            let (indent, next_indent) = (self.indent_at(self.at), self.indent_at(end));
+            let is_deeper = next_indent.len() > indent.len();
+            let is_same = next_indent == indent;
+            docstring::is_part_of_something_else(self.start_of(self.at), self.lines[end].trim(), is_deeper, is_same)
+        };
+        has_escape || is_part
+    }
+
+    fn hanging_indent(&self) -> usize {
+        match self.start_of(self.at) {
+            Start::Item(length) => length,
+            Start::Tag => TAG_INDENT,
+            Start::Field(name_length) => match self.field_indent {
+                FieldIndent::Spaces(spaces) => spaces,
+                FieldIndent::UnderText => name_length,
+            },
+            _ => 0,
+        }
     }
 }
 
@@ -166,7 +236,8 @@ fn has_wanted_end(line: &str) -> bool {
 }
 
 fn is_underline(text: &str) -> bool {
-    text.len() >= 2 && (text.bytes().all(|byte| byte == b'-') || text.bytes().all(|byte| byte == b'='))
+    let mark = text.bytes().next().filter(|byte| b"-=~^".contains(byte));
+    text.len() >= 2 && text.bytes().all(|byte| Some(byte) == mark)
 }
 
 fn indent_of(line: &str) -> &str {

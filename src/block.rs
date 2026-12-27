@@ -1,6 +1,7 @@
 //! Groups the comments of a file into blocks: the lines that are read as one text.
 
 use crate::language::Language;
+use crate::prose::Markup;
 use crate::scan::{Comment, Kind};
 
 /// Comments that take whole lines. One that comes after code is not here.
@@ -17,9 +18,15 @@ pub struct Block<'a> {
     pub lines: Vec<&'a str>,
     /// `/** ... */` in one line, which becomes several if it does not fit.
     pub is_one_line: bool,
-    /// `@param` has a meaning here.
-    pub has_tags: bool,
+    /// What ends the comment after its text, such as `"""`, with the spaces and lines before it.
+    pub closing: &'a str,
+    /// The indentation of the text, after the prefix.
+    pub margin: &'a str,
+    pub markup: Markup,
 }
+
+/// Most comments have one space between their mark and the text.
+const COMMENT_MARGIN: &str = " ";
 
 pub fn blocks<'a>(source: &'a str, comments: &[Comment], language: &Language) -> Vec<Block<'a>> {
     let mut found: Vec<Block> = Vec::new();
@@ -28,6 +35,7 @@ pub fn blocks<'a>(source: &'a str, comments: &[Comment], language: &Language) ->
         let next = match comment.kind {
             Kind::Line => line_block(source, comment, line_start, language),
             Kind::Block => starred_block(source, comment, line_start),
+            Kind::Docstring => docstring_block(source, comment, line_start),
         };
         let Some(next) = next else { continue };
         match found.last_mut() {
@@ -65,7 +73,9 @@ fn line_block<'a>(source: &'a str, comment: &Comment, line_start: usize, languag
         prefix,
         lines: vec![&text[marker.len()..]],
         is_one_line: false,
-        has_tags: marker.len() == "///".len(),
+        closing: "",
+        margin: COMMENT_MARGIN,
+        markup: if marker.len() == "///".len() { Markup::Tags } else { Markup::Plain },
     })
 }
 
@@ -82,7 +92,9 @@ fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> O
         prefix: format!("{indent} *"),
         lines: Vec::new(),
         is_one_line: false,
-        has_tags: true,
+        closing: "",
+        margin: COMMENT_MARGIN,
+        markup: Markup::Tags,
     };
     let mut lines = text[opening.len()..].lines();
     let first = lines.next()?;
@@ -97,4 +109,31 @@ fn starred_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> O
         block.lines.push(line.strip_prefix(block.prefix.as_str())?);
     }
     Some(block)
+}
+
+/// The lines keep their indentation, because the blank ones have none.
+fn docstring_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Option<Block<'a>> {
+    const QUOTES_LENGTH: usize = "\"\"\"".len();
+    let text = &source[comment.start..comment.end];
+    let opening = &text[..text.find(['"', '\''])? + QUOTES_LENGTH];
+    let inside = &text[opening.len()..text.len() - QUOTES_LENGTH];
+    let content = inside.trim_end();
+    let is_raw = opening.starts_with(['r', 'R']);
+    // A character by its name, which can have spaces.
+    let has_named_character = !is_raw && content.contains("\\N{");
+    if has_named_character {
+        return None;
+    }
+    let indent = &source[line_start..comment.start];
+    Some(Block {
+        start: line_start,
+        end: comment.end,
+        first_prefix: format!("{indent}{opening}"),
+        prefix: String::new(),
+        lines: content.lines().collect(),
+        is_one_line: false,
+        closing: &text[opening.len() + content.len()..],
+        margin: indent,
+        markup: Markup::Docstring { is_raw },
+    })
 }

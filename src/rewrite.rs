@@ -37,7 +37,13 @@ fn line_end_after(text: &str) -> &'static str {
 
 fn rewrite_block(block: &Block, old: &str, limits: &Limits, line_end: &str) -> String {
     let lines = if block.is_one_line { split_one_line(block, limits) } else { Some(rewrite_lines(block, limits)) };
-    lines.map_or(old.to_string(), |lines| lines.join(line_end))
+    let closing_below = block.closing.trim_start_matches(closing_in_line(block));
+    lines.map_or(old.to_string(), |lines| lines.join(line_end) + closing_below)
+}
+
+/// The part of the closing that is in the same line as the end of the text.
+fn closing_in_line<'a>(block: &Block<'a>) -> &'a str {
+    block.closing.split(['\r', '\n']).next().unwrap_or("")
 }
 
 /// Puts the marks of `/** text */` in their own lines, if it does not fit in one.
@@ -67,20 +73,27 @@ fn rewrite_lines(block: &Block, limits: &Limits) -> Vec<String> {
     if directive::is_licence(&block.lines) {
         return original().collect();
     }
+    let pieces = prose::pieces(&block.lines, block.margin, block.markup);
+    let last_piece = pieces.len().saturating_sub(1);
     let lengths: Vec<usize> = original().map(|line| wrap::columns(&line, limits.tab_width)).collect();
     let author_width = author_width(&lengths, limits.width);
     let mut lines = Vec::new();
-    for piece in prose::pieces(&block.lines, block.has_tags) {
+    for (position, piece) in pieces.into_iter().enumerate() {
+        let closing = if position == last_piece { closing_in_line(block) } else { "" };
         match piece {
             Piece::Fixed(fixed) => {
                 for line in fixed {
                     lines.push(format!("{}{line}", prefix_of(lines.len())));
+                }
+                if let Some(last) = lines.last_mut() {
+                    last.push_str(closing);
                 }
             }
             Piece::Paragraph(paragraph) => {
                 let margins = Margins {
                     first: format!("{}{}", prefix_of(lines.len()), paragraph.first_indent),
                     others: format!("{}{}", block.prefix, paragraph.indent),
+                    closing,
                 };
                 lines.extend(wrap::wrap(&paragraph, &margins, author_width, limits));
             }
@@ -114,7 +127,7 @@ fn is_safe(old: &Block, new: &str, language: &Language, limits: &Limits, line_en
 
 fn reading(block: &Block) -> Reading {
     let words = block.lines.iter().flat_map(|line| line.split_whitespace());
-    let pieces = prose::pieces(&block.lines, block.has_tags);
+    let pieces = prose::pieces(&block.lines, block.margin, block.markup);
     Reading {
         // The end of a comment is `*/` after a word, and `/` in its own line, after the ` *`.
         words: words.filter(|word| !matches!(*word, "*/" | "/")).map(String::from).collect(),
