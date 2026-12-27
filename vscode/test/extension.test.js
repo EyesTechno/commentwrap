@@ -226,4 +226,35 @@ describe("When saving", () => {
     assert.equal(await saved(settings, { text: "a := `b\n", languageId: "go" }), "a := `b\n");
     assert.equal(await saved(settings, { languageId: "markdown" }), LONG);
   });
+
+  describe("when it takes longer than VS Code waits", () => {
+    const TOO_LONG = [
+      'commentwrap: saved without wrapping, because it takes too long: use "Wrap All Comments in File"',
+    ];
+
+    async function savedWithConfig(readConfig) {
+      const files = { "/project/.editorconfig": () => readConfig(vscode) };
+      const vscode = startVsCode({ settings, files });
+      const { document } = vscode.open(LONG, { languageId: "c", path: "/project/a.c" });
+      await vscode.save(document);
+      return { text: document.text, messages: vscode.messages };
+    }
+
+    test("the file is saved as it is, and the status bar says it", async () => {
+      const neverEnds = (vscode) => {
+        setImmediate(() => vscode.wait(1100));
+        return new Promise(() => {});
+      };
+      assert.deepEqual(await savedWithConfig(neverEnds), { text: LONG, messages: TOO_LONG });
+    });
+
+    test("nothing changes after the file is saved, if the work did not let the alarm ring", async () => {
+      const worksFor = (milliseconds) => (vscode) => {
+        vscode.work(milliseconds);
+        return "";
+      };
+      assert.deepEqual(await savedWithConfig(worksFor(1100)), { text: LONG, messages: TOO_LONG });
+      assert.deepEqual(await savedWithConfig(worksFor(900)), { text: WRAPPED_AT_40, messages: [] });
+    });
+  });
 });

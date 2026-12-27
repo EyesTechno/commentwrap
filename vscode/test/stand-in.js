@@ -114,10 +114,12 @@ class TextEditor {
  * Starts the extension as the browser version does, where there is nothing of Node.js.
  *
  * `files` has the texts of the other files by their paths, and `settings` the values by their
- * complete names. A setting for one language is in `"[python]"`.
+ * complete names. A setting for one language is in `"[python]"`. A text can be a function that gives
+ * it. Time only passes with `wait` and `work`.
  */
 function startVsCode({ files = {}, settings = {} } = {}) {
   const commands = {};
+  const clock = { now: 0, alarms: [] };
   const saveListeners = [];
   const messages = [];
 
@@ -128,7 +130,8 @@ function startVsCode({ files = {}, settings = {} } = {}) {
     if (!(path in files)) {
       throw new Error(`FileNotFound: ${path}`);
     }
-    return new TextEncoder().encode(files[path]);
+    const text = typeof files[path] === "function" ? await files[path]() : files[path];
+    return new TextEncoder().encode(text);
   }
 
   function getConfiguration(section, { languageId }) {
@@ -177,14 +180,32 @@ function startVsCode({ files = {}, settings = {} } = {}) {
     }
   }
 
-  const extension = load(vscode);
+  /** Time passes while something works, and no alarm can ring until it ends. */
+  function work(milliseconds) {
+    clock.now += milliseconds;
+  }
+
+  function wait(milliseconds) {
+    clock.now += milliseconds;
+    const due = clock.alarms.filter(({ time }) => time <= clock.now);
+    clock.alarms = clock.alarms.filter(({ time }) => time > clock.now);
+    due.forEach(({ ring }) => ring());
+  }
+
+  const extension = load(vscode, clock);
   extension.activate({ extensionUri: new Uri("file", EXTENSION_PATH), subscriptions: [] });
-  return { open, save, messages, run: (name) => commands[name]() };
+  return { open, save, wait, work, messages, run: (name) => commands[name]() };
 }
 
-function load(vscode) {
+function load(vscode, clock) {
   const code = readFileSync(join(EXTENSION, "extension.js"), "utf8");
-  const browser = vm.createContext({ TextEncoder, TextDecoder });
+  const browser = vm.createContext({
+    TextEncoder,
+    TextDecoder,
+    performance: { now: () => clock.now },
+    setTimeout: (ring, milliseconds) => clock.alarms.push({ ring, time: clock.now + milliseconds }),
+    clearTimeout: () => {},
+  });
   const start = vm.runInContext(`(function (module, exports, require) {${code}\n})`, browser);
   const module = { exports: {} };
   start(module, module.exports, (name) => {

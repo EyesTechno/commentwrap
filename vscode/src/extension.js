@@ -5,6 +5,9 @@ import { limitsOf } from "./limits.js";
 import { changesIn, movedOffset } from "./places.js";
 
 const MESSAGE_TIME = 5000;
+// VS Code waits 1.5 seconds for an extension. After that it saves the file without its changes, or worse,
+// makes them once the file is saved, and after a few times it does not call the extension again.
+const LONGEST_SAVE = 1000;
 
 let extensionUri;
 let program;
@@ -126,7 +129,7 @@ function wrapBeforeSaving(event) {
 /** A failure here must not stop the file from being saved. */
 async function editsBeforeSaving(document) {
   try {
-    const { newText, changes } = await findChanges(document);
+    const { newText, changes } = await inTimeToSave(findChanges(document));
     if (changes.length > 0) {
       putCursorsOnceChanged(document, newText, changes);
     }
@@ -135,6 +138,21 @@ async function editsBeforeSaving(document) {
     say(error.message);
     return [];
   }
+}
+
+async function inTimeToSave(work) {
+  const start = performance.now();
+  let timer;
+  const alarm = new Promise((resolve) => {
+    timer = setTimeout(resolve, LONGEST_SAVE);
+  });
+  const result = await Promise.race([work, alarm]);
+  clearTimeout(timer);
+  // While the program works nothing else can, not even the alarm.
+  if (result === undefined || performance.now() - start > LONGEST_SAVE) {
+    throw new Error('saved without wrapping, because it takes too long: use "Wrap All Comments in File"');
+  }
+  return result;
 }
 
 /** VS Code makes the changes of a save by itself, so the cursors wait until it does. */
