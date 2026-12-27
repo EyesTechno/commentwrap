@@ -34,7 +34,7 @@ struct Section {
 
 #[derive(Debug)]
 struct ConfigFile {
-    folder: PathBuf,
+    /// The files of the folders above do not count.
     is_root: bool,
     sections: Vec<Section>,
 }
@@ -48,30 +48,47 @@ pub struct EditorConfig {
 impl EditorConfig {
     /// `file` is a complete path without links.
     pub fn settings(&mut self, file: &Path) -> Settings {
-        let mut values = HashMap::new();
         let mut files = Vec::new();
         for folder in file.ancestors().skip(1) {
             let config = self.folders.entry(folder.to_path_buf()).or_insert_with(|| read(folder).map(Rc::new));
-            files.extend(config.clone());
+            files.extend(config.clone().map(|config| (path_in(folder, file), config)));
             if config.as_ref().is_some_and(|config| config.is_root) {
                 break;
             }
         }
-        // The closest file wins, and in each file the last section.
-        for config in files.iter().rev() {
-            let path = path_in(&config.folder, file);
-            for section in config.sections.iter().filter(|section| section.matches(&path)) {
-                values.extend(section.values.iter().map(|(name, value)| (name.as_str(), value.as_str())));
-            }
-        }
-        interpret(&values)
+        combine(&files)
     }
+}
+
+/// The settings that some files give, the closest first. Each text comes after the path of the file
+/// with the code from the folder of the `.editorconfig`.
+pub fn settings_of_texts<'a>(texts: impl Iterator<Item = (&'a str, &'a str)>) -> Settings {
+    let mut files = Vec::new();
+    for (path, text) in texts {
+        let config = parse(text);
+        let is_root = config.is_root;
+        files.push((path.to_string(), Rc::new(config)));
+        if is_root {
+            break;
+        }
+    }
+    combine(&files)
+}
+
+/// The closest file, which is the first, wins, and in each file the last section.
+fn combine(files: &[(String, Rc<ConfigFile>)]) -> Settings {
+    let mut values = HashMap::new();
+    for (path, config) in files.iter().rev() {
+        for section in config.sections.iter().filter(|section| section.matches(path)) {
+            values.extend(section.values.iter().map(|(name, value)| (name.as_str(), value.as_str())));
+        }
+    }
+    interpret(&values)
 }
 
 fn read(folder: &Path) -> Option<ConfigFile> {
     let text = fs::read_to_string(folder.join(FILE_NAME)).ok()?;
-    let (is_root, sections) = parse(&text);
-    Some(ConfigFile { folder: folder.to_path_buf(), is_root, sections })
+    Some(parse(&text))
 }
 
 /// The path of a file from a folder, with `/` in all systems.
@@ -81,8 +98,7 @@ fn path_in(folder: &Path, file: &Path) -> String {
     names.join("/")
 }
 
-/// The sections, and if the files of the folders above do not count.
-fn parse(text: &str) -> (bool, Vec<Section>) {
+fn parse(text: &str) -> ConfigFile {
     let mut is_root = false;
     let mut sections: Vec<Section> = Vec::new();
     for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
@@ -100,7 +116,7 @@ fn parse(text: &str) -> (bool, Vec<Section>) {
             None => is_root |= name == "root" && value == "true",
         }
     }
-    (is_root, sections)
+    ConfigFile { is_root, sections }
 }
 
 fn interpret(values: &HashMap<&str, &str>) -> Settings {
@@ -191,8 +207,8 @@ mod tests {
     use super::*;
 
     fn settings(text: &str, path: &str) -> Settings {
-        let (_, sections) = parse(text);
-        let matching = sections.iter().filter(|section| section.matches(path));
+        let config = parse(text);
+        let matching = config.sections.iter().filter(|section| section.matches(path));
         let values = matching.flat_map(|section| section.values.iter());
         interpret(&values.map(|(name, value)| (name.as_str(), value.as_str())).collect())
     }
@@ -207,6 +223,15 @@ mod tests {
         assert_eq!(settings(text, "a.py").max_length, columns(100));
         assert_eq!(settings(text, "src/a.ts").max_length, columns(90));
         assert_eq!(settings(text, "docs/b/a.js").max_length, Some(MaxLength::Off));
+    }
+
+    #[test]
+    fn the_closest_file_wins_and_none_counts_above_the_root() {
+        let closest = ("a.py", "[*]\nindent_size = 2\n");
+        let root = ("src/a.py", "root = true\n[*]\nindent_size = 8\n[src/*.py]\nmax_line_length = 90\n");
+        let above = ("own/src/a.py", "[*]\nmax_line_length = 60\ntab_width = 3\n");
+        let settings = settings_of_texts([closest, root, above].into_iter());
+        assert_eq!(settings, Settings { max_length: columns(90), tab_width: Some(2) });
     }
 
     #[test]

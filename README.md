@@ -70,6 +70,18 @@ repos:
 
 pre-commit gives the name of each file, so the generated ones are not skipped: use its `exclude`.
 
+## In VS Code
+
+The extension in [`vscode/`](vscode) wraps the comment at the cursor (`Alt+Q`), those in the selection or the whole file, and also when saving if you want. It has the program inside, compiled to WebAssembly, so it needs nothing else. It is not in the store yet. To build it with Rust and Python, and install it:
+
+```bash
+rustup target add wasm32-unknown-unknown
+page/build.sh && python3 vscode/pack.py
+code --install-extension vscode/commentwrap-vscode.vsix
+```
+
+## What it wraps
+
 In Python it also wraps the docstrings: text, lists and the arguments in the styles of Google, NumPy and Sphinx. Only white space changes.
 
 ```diff
