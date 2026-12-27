@@ -7,7 +7,6 @@ use crate::language::Syntax;
 /// Goes past the string that starts here. `false` if there is none.
 pub fn skip(cursor: &mut Cursor, syntax: Syntax) -> Result<bool, Unfinished> {
     let start = cursor.at;
-    let is_name = cursor.previous().is_some_and(is_name_byte);
     match (syntax, cursor.peek()) {
         (Syntax::Python | Syntax::Toml | Syntax::Java, Some(b'"')) if cursor.starts_with("\"\"\"") => {
             cursor.advance(3);
@@ -27,7 +26,7 @@ pub fn skip(cursor: &mut Cursor, syntax: Syntax) -> Result<bool, Unfinished> {
         }
         (Syntax::JavaScript, Some(b'`')) => skip_template(cursor)?,
         (Syntax::JavaScript, Some(b'/')) => return Ok(skip_regular_expression(cursor)),
-        (Syntax::C, Some(b'R')) if !is_name && cursor.starts_with("R\"") => skip_raw_c_string(cursor)?,
+        (Syntax::C, Some(b'R')) if starts_raw_c_string(cursor) => skip_raw_c_string(cursor)?,
         // The mark in the middle of 1'000'000.
         (Syntax::C, Some(b'\'')) if cursor.previous().is_some_and(|byte| byte.is_ascii_digit()) => return Ok(false),
         (Syntax::Rust, Some(b'r')) => return skip_raw_rust_string(cursor),
@@ -44,6 +43,20 @@ pub fn skip(cursor: &mut Cursor, syntax: Syntax) -> Result<bool, Unfinished> {
 
 fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+/// The name or the number that ends here, or nothing.
+fn last_word(text: &[u8]) -> &[u8] {
+    let start = text.iter().rposition(|&byte| !is_name_byte(byte)).map_or(0, |position| position + 1);
+    &text[start..]
+}
+
+/// What a string of C++ can have before its `R`, to say its kind of characters.
+const C_STRING_PREFIXES: &[&str] = &["", "u8", "u", "U", "L"];
+
+fn starts_raw_c_string(cursor: &Cursor) -> bool {
+    let prefix = last_word(cursor.before());
+    cursor.starts_with("R\"") && C_STRING_PREFIXES.iter().any(|known| known.as_bytes() == prefix)
 }
 
 /// `R"delimiter( ... )delimiter"`
@@ -167,8 +180,7 @@ fn can_start_regular_expression(cursor: &Cursor) -> bool {
     let before = cursor.before().trim_ascii_end();
     let Some(&last) = before.last() else { return true };
     if is_name_byte(last) {
-        let word_start = before.iter().rposition(|&byte| !is_name_byte(byte)).map_or(0, |position| position + 1);
-        return WORDS_BEFORE_REGULAR_EXPRESSION.iter().any(|word| word.as_bytes() == &before[word_start..]);
+        return WORDS_BEFORE_REGULAR_EXPRESSION.iter().any(|word| word.as_bytes() == last_word(before));
     }
     !matches!(last, b')' | b']' | b'<' | b'"' | b'\'' | b'`' | b'$')
 }
