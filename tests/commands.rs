@@ -372,6 +372,16 @@ fn fill_joins_short_lines() {
 }
 
 #[test]
+fn fill_joins_the_sentences_only_if_one_is_too_long() {
+    let fill = |input: &str| String::from_utf8(run(&["--lang", "go", "-w", "40", "--fill"], input).stdout).unwrap();
+    let output = "// Gives the first page that is in the\n// list. It can be empty.\n";
+    assert_eq!(fill("// Gives the first page that is in the list.\n// It can be empty.\n"), output);
+    assert_eq!(fill(output), output);
+    let short_sentences = "// Gives the first page.\n// It can be empty.\n";
+    assert_eq!(fill(short_sentences), short_sentences);
+}
+
+#[test]
 fn the_documentation_in_xml_is_text() {
     let input = "\
 /// <summary>Gives the first value of all.</summary>

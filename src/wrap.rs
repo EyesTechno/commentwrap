@@ -34,7 +34,12 @@ pub fn wrap(paragraph: &Paragraph, margins: &Margins, author_width: usize, limit
     let mut wrapped = Vec::new();
     let mut start = 0;
     let texts: Vec<&str> = paragraph.lines.iter().map(|line| line.trim()).collect();
-    let has_line_per_item = is_line_per_item(&texts);
+    let is_too_long =
+        |line: usize| columns(margin_of(margins, line), limits.tab_width) + texts[line].chars().count() > limits.width;
+    // If one of the sentences has to be cut, the lines are not one for each item any more, and a
+    // second run would join them.
+    let joins_sentences = limits.fill && ends_all_sentences(&texts) && (0..texts.len()).any(is_too_long);
+    let has_line_per_item = is_line_per_item(&texts) && !joins_sentences;
     for end in 1..=texts.len() {
         let is_end_of_run = end == texts.len() || has_line_per_item || {
             let line_start = columns(margin_of(margins, end - 1), limits.tab_width);
@@ -62,10 +67,13 @@ const MIN_ITEMS: usize = 3;
 
 /// Lines that all end a sentence, or that all start with a capital letter, are not one paragraph.
 fn is_line_per_item(lines: &[&str]) -> bool {
-    let ends_sentence = |line: &&str| line.ends_with(['.', '!', '?', ':']);
     let goes_on = |line: &str| line.starts_with(|character: char| character.is_lowercase() || "({".contains(character));
     let starts_item = |line: &&str| !goes_on(line);
-    lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
+    ends_all_sentences(lines) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
+}
+
+fn ends_all_sentences(lines: &[&str]) -> bool {
+    lines.iter().all(|line| line.ends_with(['.', '!', '?', ':']))
 }
 
 /// If the first word of line `next`, or its first `{@link Some thing}`, had room in the line before
