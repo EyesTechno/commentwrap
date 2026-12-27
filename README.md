@@ -21,7 +21,20 @@ Prettier, Black, Ruff, gofmt and stable rustfmt leave long comments as they are.
 
 ## Install
 
-With [Rust](https://rustup.rs) 1.82 or later:
+[Download the program](https://github.com/EyesTechno/commentwrap/releases/latest) for Linux, macOS or Windows and put it in a folder of your `PATH`. On Linux and macOS, this gets the right one:
+
+```bash
+case $(uname -sm) in
+  'Darwin arm64') target=aarch64-apple-darwin ;;
+  'Darwin x86_64') target=x86_64-apple-darwin ;;
+  'Linux aarch64') target=aarch64-unknown-linux-musl ;;
+  *) target=x86_64-unknown-linux-musl ;;
+esac
+curl -fsSL "https://github.com/EyesTechno/commentwrap/releases/latest/download/commentwrap-$target.tar.gz" | tar -xz
+sudo mkdir -p /usr/local/bin && sudo install "commentwrap-$target/commentwrap" /usr/local/bin/
+```
+
+Or build it with [Rust](https://rustup.rs) 1.82 or later:
 
 ```bash
 cargo install --git https://github.com/EyesTechno/commentwrap
@@ -48,12 +61,12 @@ With [pre-commit](https://pre-commit.com), which installs Rust if you do not hav
 ```yaml
 repos:
   - repo: https://github.com/EyesTechno/commentwrap
-    rev: main
+    rev: v0.1.0
     hooks:
       - id: commentwrap
 ```
 
-`pre-commit autoupdate --bleeding-edge` puts the last commit in `rev`. pre-commit gives the name of each file, so the generated ones are not skipped: use its `exclude`.
+pre-commit gives the name of each file, so the generated ones are not skipped: use its `exclude`.
 
 In Python it also wraps the docstrings: text, lists and the arguments in the styles of Google, NumPy and Sphinx. Only white space changes.
 
