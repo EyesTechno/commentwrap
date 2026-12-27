@@ -77,12 +77,10 @@ async function findChanges(document) {
   return { newText: text, changes };
 }
 
-/** All in one step to undo. VS Code can move a cursor that is next to a change, so it is put back. */
+/** All in one step to undo. */
 async function applyChanges(editor, newText, changes) {
   const { document } = editor;
-  const cursors = editor.selections.map(({ anchor, active }) =>
-    [anchor, active].map((position) => movedOffset(document.offsetAt(position), changes)),
-  );
+  const cursors = cursorsAfter(editor, changes);
   const isDone = await editor.edit((builder) => {
     for (const change of changes) {
       builder.replace(rangeOf(document, change), textOf(newText, change));
@@ -91,8 +89,19 @@ async function applyChanges(editor, newText, changes) {
   if (!isDone) {
     throw new Error("the editor did not take the change");
   }
+  putCursors(editor, cursors);
+}
+
+/** VS Code can move a cursor that is next to a change, so they are put back with `putCursors`. */
+function cursorsAfter({ document, selections }, changes) {
+  const offsetAfter = (position) => movedOffset(document.offsetAt(position), changes);
+  return selections.map(({ anchor, active }) => ({ anchor: offsetAfter(anchor), active: offsetAfter(active) }));
+}
+
+function putCursors(editor, cursors) {
+  const { document } = editor;
   editor.selections = cursors.map(
-    ([anchor, active]) => new vscode.Selection(document.positionAt(anchor), document.positionAt(active)),
+    ({ anchor, active }) => new vscode.Selection(document.positionAt(anchor), document.positionAt(active)),
   );
 }
 
@@ -118,11 +127,30 @@ function wrapBeforeSaving(event) {
 async function editsBeforeSaving(document) {
   try {
     const { newText, changes } = await findChanges(document);
+    if (changes.length > 0) {
+      putCursorsOnceChanged(document, newText, changes);
+    }
     return changes.map((change) => vscode.TextEdit.replace(rangeOf(document, change), textOf(newText, change)));
   } catch (error) {
     say(error.message);
     return [];
   }
+}
+
+/** VS Code makes the changes of a save by itself, so the cursors wait until it does. */
+function putCursorsOnceChanged(document, newText, changes) {
+  const editors = vscode.window.visibleTextEditors.filter((editor) => editor.document === document);
+  const cursorsOfEditors = editors.map((editor) => cursorsAfter(editor, changes));
+  const listener = vscode.workspace.onDidChangeTextDocument((event) => {
+    if (event.document !== document || event.contentChanges.length === 0) {
+      return;
+    }
+    listener.dispose();
+    // If not, the person was writing, or another extension changed the file too.
+    if (document.getText() === newText) {
+      editors.forEach((editor, index) => putCursors(editor, cursorsOfEditors[index]));
+    }
+  });
 }
 
 function say(message) {
