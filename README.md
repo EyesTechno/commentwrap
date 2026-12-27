@@ -104,22 +104,24 @@ After it wraps a comment it reads the result again. If the words or the paragrap
 
 ## How well it works
 
-Measured with eleven projects that were not looked at while writing it: the Argo charts, bbolt, Celery, Gin, hyper, Jinja, JUnit, libuv, Oh My Zsh, scikit-image and Svelte. With 80 columns it changed 1,578 files.
+Measured with 20 public projects that were not looked at while writing it, two for each language except TOML, whose files were in the others. A rule chose them before seeing any result: the second and the fourth with the most stars, of those with 5,000 to 6,000, less than 30 MB and changes since June 2026. For YAML they were charts of Helm with 500 to 6,000 stars. With 80 columns it changed 1,612 of their 4,667 files.
 
 | | |
 | --- | --- |
-| Files where the code changed, according to other parsers | 0 of 1,575 |
-| Files where the words of the comments changed | 0 of 1,575 |
-| Documentation comments that Markdown shows in another way | 0 of 2,067 |
-| Docstrings that changed in something more than white space | 0 of 166 |
+| Files where the code changed, according to other parsers | 0 of 1,612 |
+| Files where the words of the comments changed | 0 of 1,612 |
+| Documentation comments that Markdown shows in another way | 0 of 1,719 |
+| Docstrings that changed in something more than white space | 0 of 241 |
 | Files that a second run changes | 0 |
-| Long lines of text in comments that now fit | 7,102 of 7,901 (90 %) |
-| Long lines in docstrings that now fit, without counting the first line | 283 of 498 (57 %) |
-| Changes that a person would not want, in a sample read by hand | 4 of 150 |
+| Long lines of text in comments that now fit | 8,818 of 9,545 (92 %) |
+| Long lines in docstrings that now fit, without counting the first line | 265 of 299 (89 %) |
+| Changes that a person would not want, in a sample read by hand | 3 of 165 |
 
-The other three files are templates that the YAML parser cannot read. In two files of Java the parser took part of the comments for code, so their changes were checked line by line: only comments changed.
+A long line of text has more than 80 columns, five words or more and a space where it can be cut. Comments after code and lines about licences do not count. In 216 of the files the other parser did not understand some part, also before the change, so there the comparison is weaker.
 
-The four changes were two lines that end too soon, a setting of YAML that somebody commented out with its own comment, and a legend that looks like a list. Two sentences without a full stop between them can also be joined by mistake, if the second does not start with a common word.
+The result depends on the project: with 20 others, chosen in the same way and used to improve the program, 84 % of the long lines fit.
+
+The three changes were a line that ends too soon because the next one starts with a quote, an explanation that lost its columns after a label, and a line with only the last word. Two sentences without a full stop between them can also be joined by mistake, if the second does not start with a common word.
 
 ## What it does not do yet
 
