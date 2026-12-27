@@ -88,7 +88,9 @@ fn is_mostly_symbols(text: &str) -> bool {
 }
 
 fn plain_words_percent(text: &str) -> usize {
-    let words: Vec<&str> = text.split_whitespace().filter(|word| !is_quoted_code(word)).collect();
+    // The name of a tag, `@return`, says nothing about what comes after it.
+    let is_tag = |word: &str| word.starts_with('@');
+    let words: Vec<&str> = text.split_whitespace().filter(|word| !is_quoted_code(word) && !is_tag(word)).collect();
     let plain = words.iter().filter(|word| is_plain(word)).count();
     if words.is_empty() {
         return 100;
