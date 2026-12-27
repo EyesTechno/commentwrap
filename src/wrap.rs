@@ -75,7 +75,9 @@ fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width:
     let (before, next) = (lines[next - 1], lines[next]);
     let length_before = line_start + before.chars().count();
     let ends_in_break_tag = BREAK_TAGS.iter().any(|tag| before.ends_with(tag));
-    if ends_in_break_tag || sentence::starts_in(next, before) {
+    // `Example:`
+    let is_title = next.ends_with(':') && !next.contains(' ') && next.starts_with(char::is_uppercase);
+    if ends_in_break_tag || is_title || sentence::starts_in(next, before) {
         return true;
     }
     // The line before is going to be cut, so its last words need the ones that come after.

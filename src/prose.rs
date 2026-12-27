@@ -50,6 +50,9 @@ const OUTPUT_TITLES: &[&str] = &["output:", "unordered output:"];
 /// Between the columns of a table that has no bars at its sides.
 const COLUMN_MARK: &str = " | ";
 const TAG_INDENT: usize = 2;
+/// One space more than the margin has no meaning. Some have it before all the text, but not after
+/// `/**` nor before `@param`.
+const LOOSE_INDENT: &str = " ";
 /// Markdown reads a line with these spaces as code.
 const CODE_INDENT: usize = 4;
 
@@ -188,8 +191,13 @@ impl<'a> Reader<'a> {
             Start::Fixed => false,
             Start::Item(_) => extra_indent < CODE_INDENT || self.has_item_before || self.is_docstring(),
             Start::Tag => self.markup == Markup::Tags && extra_indent == 0,
-            Start::Field(_) | Start::Label | Start::Marked | Start::Text => extra_indent == 0,
+            Start::Text => extra_indent == 0 || self.has_loose_indent(line),
+            Start::Field(_) | Start::Label | Start::Marked => extra_indent == 0,
         }
+    }
+
+    fn has_loose_indent(&self, line: usize) -> bool {
+        !self.is_docstring() && self.indent_at(line).strip_prefix(self.margin) == Some(LOOSE_INDENT)
     }
 
     /// The line after the last one that continues the text of this one.
@@ -201,7 +209,7 @@ impl<'a> Reader<'a> {
             let is_deeper = self.indent_at(end).len() > first_indent.len();
             let is_same = self.indent_at(end) == first_indent;
             let is_continuation = match first_start {
-                Start::Text => is_same,
+                Start::Text => is_same || self.at == 0 && self.has_loose_indent(end),
                 // Text at the margin after an item is a new paragraph for who reads it.
                 Start::Item(_) | Start::Field(_) => is_deeper,
                 _ => is_deeper || is_same,

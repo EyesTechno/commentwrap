@@ -185,6 +185,40 @@ fn a_paragraph_that_would_change_again_does_not_stop_the_others() {
 }
 
 #[test]
+fn the_text_can_have_one_space_more() {
+    let input = "\
+/** Gives the first value that the caller
+ *  wants, or the last one if it is not in the list.
+ *  It can be empty.
+ *
+ *      get(name)
+ *
+ * @return the value
+ */
+";
+    let output = "\
+/** Gives the first value that the
+ *  caller wants, or the last one if it
+ *  is not in the list. It can be empty.
+ *
+ *      get(name)
+ *
+ * @return the value
+ */
+";
+    assert_eq!(wrapped("typescript", input), output);
+    let below_a_title = "// Pages:\n//   the first of the pages that the caller wants\n";
+    assert_eq!(wrapped("typescript", below_a_title), below_a_title);
+}
+
+#[test]
+fn a_title_is_not_joined_with_the_line_before() {
+    let input = "// Gives the first value that the caller wants\n// Example:\n//     get(name)\n";
+    let output = "// Gives the first value that the caller\n// wants\n// Example:\n//     get(name)\n";
+    assert_eq!(wrapped("go", input), output);
+}
+
+#[test]
 fn the_descriptions_of_a_helm_chart_are_text() {
     let input = "\
 # -- The number of pages that the server can have
