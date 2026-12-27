@@ -51,6 +51,7 @@ pub fn blocks<'a>(source: &'a str, comments: &[Comment], language: &Language) ->
             _ => found.push(next),
         }
     }
+    found.retain(|block| !is_cgo(source, block));
     found
 }
 
@@ -142,8 +143,7 @@ fn plain_block<'a>(source: &'a str, comment: &Comment, line_start: usize) -> Opt
     let is_unknown = |line: &str| NOT_PLAIN_STARTS.iter().any(|start| line.trim_start().starts_with(start));
     // `/*text` is usually code.
     let has_no_space = !first_text.is_empty() && spaces.is_empty();
-    if has_no_space || directive::is_directive(first_text) || content.lines().any(is_unknown) || is_cgo(source, comment)
-    {
+    if has_no_space || directive::is_directive(first_text) || content.lines().any(is_unknown) {
         return None;
     }
     let first_prefix = format!("{}{opening}{spaces}", &source[line_start..comment.start]);
@@ -172,8 +172,8 @@ pub fn indent_of(line: &str) -> &str {
 }
 
 /// In Go, the comment before `import "C"` is code in C.
-fn is_cgo(source: &str, comment: &Comment) -> bool {
-    source[comment.end..].trim_start().starts_with("import \"C\"")
+fn is_cgo(source: &str, block: &Block) -> bool {
+    source[block.end..].trim_start().starts_with("import \"C\"")
 }
 
 /// The lines keep their indentation, because the blank ones have none.
