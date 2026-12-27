@@ -2,6 +2,13 @@
 
 The extension has the same version as the [program](https://github.com/EyesTechno/commentwrap/releases) that it has inside.
 
+## 1.0.0
+
+- It leaves alone more code that somebody commented out, also when it has a sentence inside, and the markers of Kubernetes.
+- It wraps more comments: the descriptions of Helm charts, comments that end with `**/`, text with one space more than the margin, and the text around a link that does not fit.
+- The text of a tag that is in a column goes on in that column.
+- If wrapping again would change a paragraph, only that paragraph stays as it was, and not the whole comment.
+
 ## 0.3.0
 
 - It wraps more comments: documentation in XML, text with roles of Sphinx, blocks with their stars below the slash, and the last paragraph of a block.
