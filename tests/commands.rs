@@ -192,3 +192,32 @@ fn text_next_to_code_is_wrapped_and_the_code_is_not() {
         "# This is the text that explains the\n# setting below.\n# limits:\n#   cpu: 100m\n"
     );
 }
+
+#[test]
+fn a_block_comment_without_stars_keeps_its_shape() {
+    assert_eq!(
+        wrapped("c", "  /* This is the text of a comment that is long,\n  and it goes on here. */\n  a();\n"),
+        "  /* This is the text of a comment that\n  is long, and it goes on here. */\n  a();\n"
+    );
+    assert_eq!(
+        wrapped(
+            "go",
+            "/*\n\tThis is the text of a comment that is long.\n\n\t\tcode of an example, which stays as it is\n*/\n"
+        ),
+        "/*\n\tThis is the text of a comment that\n\tis long.\n\n\t\tcode of an example, which stays as it is\n*/\n"
+    );
+    assert_eq!(
+        wrapped("java", "/* This is the text of a comment that is long.\n*/\n"),
+        "/* This is the text of a comment that is\n   long.\n*/\n"
+    );
+}
+
+#[test]
+fn a_block_comment_that_is_not_text_does_not_change() {
+    let code = "This is the text of a comment in the code in C.";
+    assert_unchanged("go", &format!("/*\n#include <stdio.h>\n// {code}\n*/\nimport \"C\"\n"));
+    assert_unchanged("go", &format!("/*\n{code}\n*/\nimport \"C\"\n"));
+    assert_unchanged("js", "/* eslint-disable no-console,\n   no-alert, no-eval, no-empty, no-undef */\n");
+    assert_unchanged("c", "/* first_function(second_function(1, 2));\n   third_function(1); */\n");
+    assert_unchanged("c", "/*\n0.9.1 - the text of the first version of it\n0.9 - other\n*/\n");
+}

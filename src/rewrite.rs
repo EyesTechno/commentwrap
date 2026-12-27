@@ -56,6 +56,7 @@ fn split_one_line(block: &Block, limits: &Limits) -> Option<Vec<String>> {
         first_prefix: block.prefix.clone(),
         prefix: block.prefix.clone(),
         lines: block.lines.clone(),
+        margin: block.margin.clone(),
         ..*block
     };
     let wrapped = rewrite_lines(&inside, limits);
@@ -73,7 +74,7 @@ fn rewrite_lines(block: &Block, limits: &Limits) -> Vec<String> {
     if directive::is_licence(&block.lines) {
         return original().collect();
     }
-    let pieces = prose::pieces(&block.lines, block.margin, block.markup);
+    let pieces = prose::pieces(block);
     let last_piece = pieces.len().saturating_sub(1);
     let lengths: Vec<usize> = original().map(|line| wrap::columns(&line, limits.tab_width)).collect();
     let author_width = author_width(&lengths, limits.width);
@@ -127,7 +128,7 @@ fn is_safe(old: &Block, new: &str, language: &Language, limits: &Limits, line_en
 
 fn reading(block: &Block) -> Reading {
     let words = block.lines.iter().flat_map(|line| line.split_whitespace());
-    let pieces = prose::pieces(&block.lines, block.margin, block.markup);
+    let pieces = prose::pieces(block);
     Reading {
         // The end of a comment is `*/` after a word, and `/` in its own line, after the ` *`.
         words: words.filter(|word| !matches!(*word, "*/" | "/")).map(String::from).collect(),

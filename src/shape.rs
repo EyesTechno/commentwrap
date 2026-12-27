@@ -72,6 +72,7 @@ fn is_fixed(text: &str) -> bool {
         || text.chars().any(is_drawing_or_wide)
         || !text.contains(char::is_alphabetic)
         || is_link_address(text)
+        || is_version(text)
         || text.ends_with(['\\', '|'])
         || directive::is_directive(text)
         || code::is_code(text)
@@ -86,6 +87,14 @@ fn is_drawing_or_wide(character: char) -> bool {
 /// `[name]: https://...`
 fn is_link_address(text: &str) -> bool {
     text.starts_with('[') && text.contains("]:")
+}
+
+/// `0.9.1 - text`, in a list of versions.
+fn is_version(text: &str) -> bool {
+    let mut words = text.split(' ');
+    let is_number =
+        words.next().is_some_and(|word| word.contains('.') && !word.contains(|c| !"0123456789.".contains(c)));
+    is_number && words.next() == Some("-")
 }
 
 fn item_mark_length(text: &str) -> Option<usize> {
