@@ -491,6 +491,14 @@ fn a_block_comment_can_end_with_two_stars() {
 }
 
 #[test]
+fn the_text_of_a_tag_goes_on_in_its_column() {
+    assert_eq!(
+        wrapped("c", "/**\n * @param[in]   size    The size of the page in bytes.\n * @retval OK   Done.\n */\n"),
+        "/**\n * @param[in]   size    The size of the\n *                      page in bytes.\n * @retval OK   Done.\n */\n"
+    );
+}
+
+#[test]
 fn a_block_comment_that_is_not_text_does_not_change() {
     let code = "This is the text of a comment in the code in C.";
     assert_unchanged("go", &format!("/*\n#include <stdio.h>\n// {code}\n*/\nimport \"C\"\n"));

@@ -14,7 +14,7 @@ pub enum Start {
     Field(usize),
     /// `TODO: text`
     Label,
-    /// `<p>text` or `-- text`
+    /// `<p>text`, `-- text` or `NAME  text`
     Marked,
     Text,
     /// It has to stay as it is.
@@ -39,6 +39,8 @@ const LAST_BOX_CHARACTER: char = '\u{25FF}';
 const FIRST_WIDE_CHARACTER: char = '\u{2E80}';
 const LAST_WIDE_CHARACTER: char = '\u{FFEF}';
 const MAX_NUMBER_LENGTH: usize = 3;
+/// The tags that have the name of something before their text.
+const TAGS_WITH_NAME: &[&str] = &["exception", "param", "retval", "throws", "tparam"];
 
 /// `text` has no spaces at the start.
 pub fn start(text: &str) -> Start {
@@ -48,7 +50,8 @@ pub fn start(text: &str) -> Start {
     if let Some(inside) = TEXT_MARKS.iter().find_map(|mark| text.strip_prefix(mark)).or_else(|| text_of_xml(text)) {
         return if inside.is_empty() || is_fixed(inside.trim_start()) { Start::Fixed } else { Start::Marked };
     }
-    if is_fixed(text) {
+    // The spaces before the text of a tag do not make a drawing of it.
+    if is_fixed(&text[tag_text_column(text).unwrap_or(0)..]) {
         return Start::Fixed;
     }
     if text.starts_with('@') {
@@ -57,7 +60,31 @@ pub fn start(text: &str) -> Start {
     if is_label(text) {
         return Start::Label;
     }
+    if is_row_of_constant(text) {
+        return Start::Marked;
+    }
     Start::Text
+}
+
+/// `NOT_FOUND  There is no page`, in a list of values.
+fn is_row_of_constant(text: &str) -> bool {
+    let is_part_of_constant = |byte: u8| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_';
+    text.split_once("  ").is_some_and(|(name, _)| name.len() > 1 && name.bytes().all(is_part_of_constant))
+}
+
+/// Where the text of `@param name    text` or `@return    text` starts, if two spaces or more put it
+/// in a column.
+pub fn tag_text_column(text: &str) -> Option<usize> {
+    let tag = text.strip_prefix('@')?.split([' ', '[']).next()?;
+    let after_tag = after_word(text)?;
+    let before_text = if TAGS_WITH_NAME.contains(&tag) { after_tag } else { text };
+    let column = text.len() - after_word(before_text)?.len();
+    text[..column].ends_with("  ").then_some(column)
+}
+
+/// What comes after the first word and its spaces.
+fn after_word(text: &str) -> Option<&str> {
+    text.split_once(' ').map(|(_, rest)| rest.trim_start())
 }
 
 /// What comes after `<param name="a">`.
@@ -202,6 +229,23 @@ mod tests {
         assert_eq!(start("<returns><see langword=\"true\"/> if it is the first.</returns>"), Start::Marked);
         assert_eq!(start("<a href=\"b\">Go to the page</a>"), Start::Fixed);
         assert_eq!(start("<div>This is a part of the page"), Start::Fixed);
+    }
+
+    #[test]
+    fn the_text_of_a_tag_can_be_in_a_column() {
+        assert_eq!(tag_text_column("@param[in]  name   the text"), Some("@param[in]  name   ".len()));
+        assert_eq!(tag_text_column("@return    the text"), Some("@return    ".len()));
+        assert_eq!(tag_text_column("@param  name the text"), None);
+        assert_eq!(tag_text_column("@param name"), None);
+        assert_eq!(start("@retval NONE      the text"), Start::Tag);
+        assert_eq!(start("@retval NONE      a --> b"), Start::Fixed);
+    }
+
+    #[test]
+    fn a_constant_before_two_spaces_starts_a_row() {
+        assert_eq!(start("NOT_FOUND  There is no page."), Start::Marked);
+        assert_eq!(start("NOT_FOUND is for a page."), Start::Text);
+        assert_eq!(start("Done.  There is no page."), Start::Text);
     }
 
     #[test]
