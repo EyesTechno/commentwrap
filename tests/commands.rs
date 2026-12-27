@@ -66,6 +66,8 @@ fn code_tables_and_drawings_do_not_change() {
     assert_unchanged("js", "// const a = firstFunction(secondFunction(1, 2));\n");
     assert_unchanged("js", "/**\n * @example\n * call the function with the name and the page\n */\n");
     assert_unchanged("rust", "/// | the first column | the second column of it |\n");
+    assert_unchanged("rust", "/// Name | Text\n/// --- | ---\n/// width | the longest line that it can have\n");
+    assert_unchanged("go", "// name | text of it\n// width | the longest line that it can have\n");
     assert_unchanged("go", "// client ---> the server of the page ---> database\n");
     assert_unchanged("yaml", "# image: registry.example.com/team/project/image:latest\n");
 }
@@ -109,6 +111,16 @@ fn text_inside_a_string_does_not_change() {
 }
 
 #[test]
+fn the_marks_of_a_block_go_to_their_own_lines_if_that_is_enough() {
+    assert_eq!(
+        wrapped("java", "  /** Gives the value that we want now. */\n"),
+        "  /**\n   * Gives the value that we want now.\n   */\n"
+    );
+    assert_unchanged("java", "  /** https://example.com/an/address/that/is/long */\n");
+    assert_unchanged("java", "  /** Gives the value that we want now. **/\n");
+}
+
+#[test]
 fn code_with_spaces_is_one_word_and_no_line_starts_like_a_list() {
     assert_eq!(
         wrapped("rust", "/// This text of mine has `a code with spaces`.\n"),
@@ -121,6 +133,37 @@ fn code_with_spaces_is_one_word_and_no_line_starts_like_a_list() {
 }
 
 #[test]
+fn a_line_that_starts_with_a_link_goes_on_with_the_one_before() {
+    // The link did not fit in the line before, so nobody wanted that break.
+    let input = "\
+// The name of the page that it shows, like in
+// {@link Some other page} and in the others that are there.
+";
+    let output = "\
+// The name of the page that it shows,
+// like in {@link Some other page} and
+// in the others that are there.
+";
+    assert_eq!(wrapped("js", input), output);
+}
+
+#[test]
+fn lines_that_start_with_code_in_braces_are_not_a_list() {
+    let input = "\
+// The first value that it can have here is the
+// {@code null} value of the page that it has
+// {@code null} again, as in the other pages.
+";
+    let output = "\
+// The first value that it can have here
+// is the {@code null} value of the page
+// that it has {@code null} again, as in
+// the other pages.
+";
+    assert_eq!(wrapped("java", input), output);
+}
+
+#[test]
 fn windows_line_ends_stay() {
     assert_eq!(
         wrapped("c", "// Gives the first value that the caller wants.\r\nint a;\r\n"),
@@ -128,6 +171,14 @@ fn windows_line_ends_stay() {
     );
     // A file with the two kinds.
     assert_unchanged("c", "// One line.\r\n// Another.\nint a;\n");
+}
+
+#[test]
+fn the_documentation_of_a_variable_in_python_keeps_its_mark() {
+    assert_eq!(
+        wrapped("python", "#: Gives the first value that the caller wants.\na = 1\n"),
+        "#: Gives the first value that the caller\n#: wants.\na = 1\n"
+    );
 }
 
 #[test]

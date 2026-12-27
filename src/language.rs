@@ -26,6 +26,8 @@ pub struct Language {
 
 const SLASHES: &[&str] = &["///", "//!", "//"];
 const HASH: &[&str] = &["#"];
+/// Sphinx takes `#: text` for the documentation of a variable.
+const PYTHON_HASH: &[&str] = &["#:", "#"];
 
 const LANGUAGES: &[Language] = &[
     slashes("c", Syntax::C, &["c", "h"]),
@@ -35,7 +37,7 @@ const LANGUAGES: &[Language] = &[
     slashes("javascript", Syntax::JavaScript, &["js", "jsx", "mjs", "cjs"]),
     slashes("typescript", Syntax::JavaScript, &["ts", "tsx", "mts", "cts"]),
     slashes("rust", Syntax::Rust, &["rs"]),
-    hash("python", Syntax::Python, &["py", "pyi"]),
+    Language { line_markers: PYTHON_HASH, ..hash("python", Syntax::Python, &["py", "pyi"]) },
     hash("shell", Syntax::Shell, &["sh", "bash"]),
     hash("toml", Syntax::Toml, &["toml"]),
     hash("yaml", Syntax::Yaml, &["yaml", "yml"]),
