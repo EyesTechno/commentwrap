@@ -24,6 +24,8 @@ pub enum Start {
 const LABELS: &[&str] = &["TODO", "FIXME", "NOTE", "XXX", "HACK", "BUG", "WARNING", "SAFETY", "IMPORTANT"];
 const BULLETS: &[&str] = &["- ", "* ", "+ ", "• ", "– "];
 const HTML_STARTS: &[&str] = &["<p>", "<li>"];
+/// The documentation that Visual Studio reads in C++.
+const XML_TAGS: &[&str] = &["exception", "param", "remarks", "returns", "summary", "typeparam", "value"];
 /// `| a table`, `# a title`, `> a quote`, `<p>`, `[link]: address`...
 const FIXED_STARTS: &[&str] = &["|", "#", ">", "<", "=", "~~~", "```", ":", "\\", "%", "$ ", "+-", "--", "&"];
 const DRAWING_MARKS: &[&str] = &["   ", "\t", "-->", "<--", "---", "===", "***", "___", "...."];
@@ -39,7 +41,7 @@ pub fn start(text: &str) -> Start {
     if let Some(length) = item_mark_length(text) {
         return if is_fixed(&text[length..]) { Start::Fixed } else { Start::Item(length) };
     }
-    if let Some(inside) = HTML_STARTS.iter().find_map(|tag| text.strip_prefix(tag)) {
+    if let Some(inside) = HTML_STARTS.iter().find_map(|tag| text.strip_prefix(tag)).or_else(|| text_of_xml(text)) {
         return if inside.is_empty() || is_fixed(inside.trim_start()) { Start::Fixed } else { Start::Html };
     }
     if is_fixed(text) {
@@ -52,6 +54,13 @@ pub fn start(text: &str) -> Start {
         return Start::Label;
     }
     Start::Text
+}
+
+/// What comes after `<param name="a">`.
+fn text_of_xml(text: &str) -> Option<&str> {
+    let (tag, inside) = text.strip_prefix('<')?.split_once('>')?;
+    let name = tag.split(' ').next()?;
+    XML_TAGS.contains(&name).then_some(inside)
 }
 
 /// `false` if a line that starts here would be read as something else.
