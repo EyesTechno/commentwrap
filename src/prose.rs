@@ -213,7 +213,8 @@ impl<'a> Reader<'a> {
     fn paragraph(&self, end: usize) -> Option<Paragraph<'a>> {
         let lines = &self.lines[self.at..end];
         let line_before = self.at.checked_sub(1).map_or("", |before| self.lines[before].trim());
-        let line_after = self.lines.get(end).map_or("", |after| after.trim());
+        // The `/` that ends a block is not a line of code.
+        let line_after = self.lines.get(end).map(|after| after.trim()).filter(|after| *after != "/").unwrap_or("");
         let touches_code = code::is_code(line_before) || code::is_code(line_after);
         let is_sentence = lines.iter().any(|line| code::has_sentence_word(line));
         // `Title` and then `-----`
