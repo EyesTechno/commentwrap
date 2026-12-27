@@ -78,7 +78,12 @@ test("a paste takes the place of the example, but not of the text of the person"
 });
 
 test("a large file does not lose what the person writes later", async ({ page }) => {
-  await open(page, { language: "C", width: 40, code: LONG.repeat(1000) });
+  await open(page, { language: "C", width: 40, code: "" });
+  // Chromium can take half a minute to type so many lines, so they are put there at once.
+  await source(page).evaluate((element, code) => {
+    element.value = code;
+    element.dispatchEvent(new Event("input"));
+  }, LONG.repeat(1000));
   await source(page).fill(LONG);
   await expect(status(page)).toHaveText("2 lines changed, marked here.");
 });
