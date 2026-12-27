@@ -73,6 +73,15 @@ input[type="number"] {
   background: var(--panel);
   color: var(--ink);
 }
+/* Browsers put their own arrow against the border. */
+select {
+  appearance: none;
+  padding-right: 34px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 18px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 12px center / 6px 6px no-repeat,
+    var(--panel);
+}
 input[type="number"] {
   width: 5.2em;
 }
@@ -175,7 +184,10 @@ footer {
   }
   #settings select,
   #settings input[type="number"] {
-    padding: 0 8px;
+    padding-left: 8px;
+  }
+  #settings input[type="number"] {
+    padding-right: 8px;
   }
   input[type="number"] {
     width: 4em;
