@@ -1,12 +1,13 @@
-# Pushing a tag such as v0.2.0 builds the programs and prepares a draft release with them, for the
-# owner to publish. A pull request that changes the build only makes the files and tries them.
+# Pushing a tag such as v0.2.0 builds the programs and the extension of VS Code, and prepares a draft
+# release with them, for the owner to publish. A pull request that changes the build only makes the
+# files and tries them.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
   pull_request:
-    paths: [".github/workflows/release.yml", "Cargo.toml", "Cargo.lock"]
+    paths: [".github/workflows/release.yml", "Cargo.toml", "Cargo.lock", "vscode/**"]
 
 permissions: {}
 
@@ -58,8 +59,28 @@ jobs:
           path: packed/commentwrap-*
           if-no-files-found: error
 
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - run: page/build.sh
+      - run: vscode/pack.py
+      - run: python3 vscode/test/test_vsix.py
+      - run: node --test vscode/test/*.test.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vscode
+          path: vscode/commentwrap-vscode.vsix
+          if-no-files-found: error
+
   checksums:
-    needs: build
+    needs: [build, extension]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

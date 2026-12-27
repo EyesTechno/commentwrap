@@ -1,0 +1,93 @@
+{
+  "name": "commentwrap",
+  "displayName": "commentwrap: wrap long comments",
+  "description": "Wrap the code comments that are too long, in eleven languages, without touching the code",
+  "publisher": "EyesTechno",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EyesTechno/commentwrap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/EyesTechno/commentwrap/issues"
+  },
+  "homepage": "https://github.com/EyesTechno/commentwrap#readme",
+  "icon": "icon.png",
+  "categories": ["Formatters"],
+  "keywords": ["comment", "wrap", "rewrap", "reflow", "line length"],
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "activationEvents": [
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onLanguage:go",
+    "onLanguage:java",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:rust",
+    "onLanguage:python",
+    "onLanguage:shellscript",
+    "onLanguage:toml",
+    "onLanguage:yaml",
+    "onLanguage:dockercompose",
+    "onLanguage:github-actions-workflow"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "commentwrap.wrapComment",
+        "title": "Wrap Comment",
+        "category": "commentwrap",
+        "enablement": "!editorReadonly"
+      },
+      {
+        "command": "commentwrap.wrapFile",
+        "title": "Wrap All Comments in File",
+        "category": "commentwrap",
+        "enablement": "!editorReadonly"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "commentwrap.wrapComment",
+        "key": "alt+q",
+        "when": "editorTextFocus && !editorReadonly"
+      }
+    ],
+    "configuration": {
+      "title": "commentwrap",
+      "properties": {
+        "commentwrap.width": {
+          "type": ["integer", "null"],
+          "default": null,
+          "minimum": 1,
+          "scope": "language-overridable",
+          "markdownDescription": "The longest line, with its indentation. `max_line_length` of `.editorconfig` wins over this. If neither is set, it is the first of `#editor.rulers#`, or 80."
+        },
+        "commentwrap.joinShortLines": {
+          "type": "boolean",
+          "default": false,
+          "scope": "language-overridable",
+          "markdownDescription": "Also join the lines that are too short. Without this, a line break that somebody wanted stays."
+        },
+        "commentwrap.wrapOnSave": {
+          "type": "boolean",
+          "default": false,
+          "scope": "language-overridable",
+          "markdownDescription": "Wrap all the comments of a file when it is saved. Not when `#files.autoSave#` saves it after a delay, because you can be writing."
+        }
+      }
+    }
+  }
+}

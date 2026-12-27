@@ -17,6 +17,8 @@ pub struct Change {
     pub start: usize,
     pub end: usize,
     pub text: String,
+    /// The bytes of the file that its comment takes.
+    pub comment: Range<usize>,
 }
 
 /// The new text of the file, or why it cannot be read.
@@ -181,7 +183,8 @@ fn changes_between_words(source: &str, old: &Block, new_text: &str, new: &Block)
     for (old_word, new_word) in old_words.zip(new_words) {
         let text = &new_text[new_end..new_word.start];
         if text != &source[old_end..old_word.start] {
-            changes.push(Change { start: old_end, end: old_word.start, text: text.to_string() });
+            let comment = old.start..old.end;
+            changes.push(Change { start: old_end, end: old_word.start, text: text.to_string(), comment });
         }
         (old_end, new_end) = (old_word.end, new_word.end);
     }
@@ -211,7 +214,8 @@ mod tests {
         let source = "a();\n// The first and the last.\nb();\n";
         let changes = changes(source, Language::named("go").unwrap(), &LIMITS).unwrap();
         let start = source.find(" last").unwrap();
-        assert_eq!(changes, [Change { start, end: start + 1, text: "\n// ".to_string() }]);
+        let comment = source.find("//").unwrap()..source.find("\nb()").unwrap();
+        assert_eq!(changes, [Change { start, end: start + 1, text: "\n// ".to_string(), comment }]);
         assert_eq!(apply(source, &changes), "a();\n// The first and the\n// last.\nb();\n");
     }
 
