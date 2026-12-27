@@ -7,7 +7,10 @@ mod block;
 mod code;
 mod directive;
 mod docstring;
+mod editorconfig;
 mod files;
+mod gitignore;
+mod glob;
 mod language;
 mod options;
 mod prose;
@@ -18,12 +21,16 @@ mod shape;
 mod words;
 mod wrap;
 
+use editorconfig::{EditorConfig, MaxLength, Settings};
 use language::Language;
 use options::{Action, Options, HELP};
+use wrap::Limits;
 
 const VERSION: &str = concat!("commentwrap ", env!("CARGO_PKG_VERSION"), "\n");
 const WOULD_CHANGE: u8 = 1;
 const FAILURE: u8 = 2;
+const DEFAULT_WIDTH: usize = 80;
+const DEFAULT_TAB_WIDTH: usize = 4;
 
 fn main() -> ExitCode {
     match run() {
@@ -54,20 +61,38 @@ fn wrap_input(options: &Options) -> Result<ExitCode, String> {
     let language = options.language.ok_or("--lang is needed to read the standard input: --lang rust")?;
     let mut source = String::new();
     io::stdin().read_to_string(&mut source).map_err(|error| error.to_string())?;
-    let new = wrap_source(&source, language, options)?;
+    let new = match limits(options, &Settings::default()) {
+        Some(limits) => wrap_source(&source, language, &limits)?,
+        None => source.clone(),
+    };
     if options.check {
         return Ok(ExitCode::from(if new == source { 0 } else { WOULD_CHANGE }));
     }
     print(&new).map(|()| ExitCode::SUCCESS)
 }
 
+/// The options of the command line win, and then those of `.editorconfig`. `None` if a line can
+/// have any length.
+fn limits(options: &Options, settings: &Settings) -> Option<Limits> {
+    let width = match (options.width, settings.max_length) {
+        (Some(width), _) | (None, Some(MaxLength::Columns(width))) => width,
+        (None, Some(MaxLength::Off)) => return None,
+        (None, None) => DEFAULT_WIDTH,
+    };
+    let tab_width = options.tab_width.or(settings.tab_width).unwrap_or(DEFAULT_TAB_WIDTH);
+    Some(Limits { width, tab_width, fill: options.fill })
+}
+
 /// One file that fails does not stop the others.
 fn wrap_files(options: &Options) -> Result<ExitCode, String> {
     let mut changed = 0;
     let mut has_failed = false;
+    let mut editorconfig = EditorConfig::default();
     for path in &options.paths {
         for file in files_of(path)? {
-            match wrap_file(&file, path.is_dir(), options) {
+            let settings = fs::canonicalize(&file).map(|file| editorconfig.settings(&file)).unwrap_or_default();
+            let Some(limits) = limits(options, &settings) else { continue };
+            match wrap_file(&file, path.is_dir(), options, &limits) {
                 Ok(true) => {
                     changed += 1;
                     print(&format!("{}\n", file.display()))?;
@@ -98,13 +123,13 @@ fn files_of(path: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 /// `true` if the file changed, or would change with `--check`.
-fn wrap_file(file: &Path, is_from_folder: bool, options: &Options) -> Result<bool, String> {
+fn wrap_file(file: &Path, is_from_folder: bool, options: &Options, limits: &Limits) -> Result<bool, String> {
     let language = Language::of_file(file).or(options.language).ok_or("its language is not known. See --lang")?;
     let source = fs::read_to_string(file).map_err(|error| error.to_string())?;
     if is_from_folder && files::is_generated(&source) {
         return Ok(false);
     }
-    let new = wrap_source(&source, language, options)?;
+    let new = wrap_source(&source, language, limits)?;
     if new == source {
         return Ok(false);
     }
@@ -114,8 +139,8 @@ fn wrap_file(file: &Path, is_from_folder: bool, options: &Options) -> Result<boo
     Ok(true)
 }
 
-fn wrap_source(source: &str, language: &Language, options: &Options) -> Result<String, String> {
-    rewrite::rewrite(source, language, &options.limits).map_err(|unfinished| {
+fn wrap_source(source: &str, language: &Language, limits: &Limits) -> Result<String, String> {
+    rewrite::rewrite(source, language, limits).map_err(|unfinished| {
         let line = source[..unfinished.start].lines().count().max(1);
         format!("not changed, because what starts in line {line} has no end")
     })

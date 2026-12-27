@@ -9,8 +9,8 @@ pub enum Start {
     Item(usize),
     /// `@param name text`
     Tag,
-    /// `:param name: text` or `name: text`, in a docstring, with the length of what comes before the
-    /// text.
+    /// `:param name: text` or `name: text`, in a docstring, with the length of what comes before
+    /// the text.
     Field(usize),
     /// `TODO: text`
     Label,

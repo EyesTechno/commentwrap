@@ -34,12 +34,14 @@ It is one program with no dependencies. It does not use the network.
 ```bash
 commentwrap src/                    # rewrite the files of a folder
 commentwrap --check src/            # change nothing, and fail if a file would change: for CI
-commentwrap -w 100 main.go          # another width; the default is 80
+commentwrap -w 100 main.go          # another width
 commentwrap --fill notes.py         # also join the lines that are too short
 commentwrap --lang rust < main.rs   # from a pipe or an editor
 ```
 
-A tab counts as 4 columns; `--tab-width 8` changes that. In a folder it skips hidden files, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build` and generated files.
+The width is `max_line_length` of your `.editorconfig`, or 80, and the columns of a tab are its `tab_width` or `indent_size`, or 4. The options `--width` and `--tab-width` win. The standard input has no name, so it only takes the options.
+
+In a folder it skips what `.gitignore` says, hidden files, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build` and generated files.
 
 In Python it also wraps the docstrings: text, lists and the arguments in the styles of Google, NumPy and Sphinx. Only white space changes.
 
@@ -82,7 +84,6 @@ The other 15 files are templates that the YAML parser cannot read. The three mis
 
 - Comments after code in the same line.
 - Texts in Chinese, Japanese or Korean, which stay as they are.
-- `.gitignore` and `.editorconfig` are not read.
 
 ## Licence
 

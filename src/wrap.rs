@@ -65,8 +65,9 @@ fn is_line_per_item(lines: &[&str]) -> bool {
     lines.iter().all(ends_sentence) || lines.len() >= MIN_ITEMS && lines.iter().all(starts_item)
 }
 
-/// If the first word of line `next` had room in the line before it, the author wanted the break. With
-/// `fill`, that is only so when the two lines also look like two sentences without a full stop.
+/// If the first word of line `next` had room in the line before it, the author wanted the break.
+/// With `fill`, that is only so when the two lines also look like two sentences without a full
+/// stop.
 fn is_wanted_break(lines: &[&str], next: usize, line_start: usize, author_width: usize, limits: &Limits) -> bool {
     let (before, next) = (lines[next - 1], lines[next]);
     let length_before = line_start + before.chars().count();
